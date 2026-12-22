@@ -14,7 +14,7 @@
 </head>
 <body>
 <h1>来源体检</h1>
-<p>把每部片、每首歌的来源静音试放一秒，看在你现在这个网络里放不放得出来。大约三分钟。某个来源放不出来不要紧，页面会自动换下一个；整行都放不出来的，才需要换来源，或者放你自己的文件。</p>
+<p>把每部片、每首歌的来源静音试放一秒，看在你现在这个网络里放不放得出来。大约五分钟。某个来源放不出来不要紧，页面会自动换下一个；整行都放不出来的，才需要换来源，或者放你自己的文件。</p>
 <button id="go" type="button">开始试</button><button id="copy" type="button" hidden>复制结果</button>
 <p id="sum" role="status"></p>
 <div id="stage"></div>
@@ -24,7 +24,7 @@
   const $ = id => document.getElementById(id), CODE = { 2: "编号不对", 5: "播放器出错", 100: "视频没了", 101: "不许嵌入或地区不行", 150: "不许嵌入或地区不行", 153: "没带来源网址" };
   const rows = [], jobs = [];
   for (const [kind, label] of [["film", "片"], ["song", "歌"]]) for (const name in CLIPS[kind]) {
-    const row = { kind, name, li: document.createElement("li"), ids: CLIPS[kind][name].split(" ").filter(Boolean).map(x => ({ id: x.split(":").pop(), as: x.includes(":") ? x[0] : "" })) };
+    const row = { kind, name, li: document.createElement("li"), ids: CLIPS[kind][name].split(" ").filter(Boolean).map(x => { const [, as = "", id, a = 0] = x.match(/^(?:(\w):)?([\w-]{11})(?:@(\d+)-\d+)?$/); return { as, id, a: +a }; }) };
     row.show = () => { const ok = row.ids.some(x => x.ok); row.li.className = row.ids.every(x => x.r) && !ok ? "no" : "";
       row.li.textContent = `${label} ${name}：` + (row.ids.map(x => `${x.as ? x.as + ":" : ""}${x.id} ${x.r || "没试"}`).join("；") || "没有官方来源"); };
     rows.push(row); row.show(); $("out").append(row.li); row.ids.forEach(x => jobs.push([row, x]));
@@ -36,10 +36,11 @@
       const box = document.createElement("div"); $("stage").append(box); let p, over = false;
       const end = (r, ok) => { if (over) return; over = true; let t = ""; try { const d = p.getVideoData(); t = d.title ? `《${d.title}》${d.author}` : ""; } catch (_) {}
         x.ok = ok; x.r = r + t; row.show(); total(); try { p.destroy(); } catch (_) {} box.remove(); done(); };
-      p = new YT.Player(box, { host: "https://www.youtube-nocookie.com", width: 230, height: 200, videoId: x.id, playerVars: { autoplay: 1, mute: 1, playsinline: 1 }, events: {
+      p = new YT.Player(box, { host: "https://www.youtube-nocookie.com", width: 230, height: 200, videoId: x.id, playerVars: { autoplay: 1, mute: 1, playsinline: 1, start: x.a }, events: {
         onReady: e => { e.target.mute(); e.target.playVideo(); }, onError: e => end(CODE[e.data] || `错误 ${e.data}`, false),
         onStateChange: e => { if (e.data === 1) setTimeout(() => end("能放", true), 700); } } });
-      setTimeout(() => end("等太久，没放出来", false), 12000);
+      // 拿到了片名、又没报错，就是能放，只是片头在播广告；不能放的，一两秒内就会报错
+      setTimeout(() => { let t = ""; try { t = p.getVideoData().title; } catch (_) {} t ? end("能放，片头有广告", true) : end("没反应", false); }, 7000);
     });
   }
   $("go").onclick = () => {

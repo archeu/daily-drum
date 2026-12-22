@@ -2,19 +2,27 @@
 """上线前的检查：真开一个浏览器，把页面从头用一遍。约半分钟，全部通过才推送。
 
 依赖：pip install playwright && playwright install chromium（想查字体缺不缺字，再装 fonttools brotli）
-用法：python3 tools/check.py            只检查
-      python3 tools/check.py 截图目录    顺便存几张截图，自己看一眼版面
+用法：python3 tools/check.py                    只检查
+      python3 tools/check.py 截图目录            顺便存几张截图，自己看一眼版面
+      python3 tools/check.py 截图目录 music own  只跑其中几项，名字就是下面的函数名；上线前要全跑
 """
-import asyncio, datetime, http.server, json, sys, threading
+import asyncio, datetime, functools, http.server, json, sys, tempfile, threading, wave
 from pathlib import Path
 from playwright.async_api import async_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 SHOTS = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+ONLY = sys.argv[2:]
 FIRST = datetime.date(2026, 12, 21)          # 第一天，和 app.js 里的 FIRST 一致
 TODAY = datetime.datetime(2026, 12, 30, 12)  # 检查时把浏览器的“今天”固定在这一天
 KEY = "daily-drum.v1"
-bad, errors = [], []
+bad, errors, outside = [], [], []            # outside：页面自己去连了哪些外面的网址，应该一个都没有
+
+# 假的 YouTube 播放器：badTubes 里的来源报“不许嵌入或地区不行”；mute 是浏览器不让自己响；ahead 是一打开就已经放过了几秒；quiet 记着音量最小到过多少
+TUBE = """window.tubes = []; window.YT = { Player: function (hole, o) { const f = document.createElement('iframe'), me = { id: o.videoId, o, gone: false, at: o.playerVars.start + (window.ahead || 0), volume: 80, quiet: 80 }; hole.replaceWith(f); tubes.push(me);
+  this.destroy = () => { me.gone = true; f.remove(); clearInterval(run); }; this.getCurrentTime = () => me.at; this.getVolume = () => me.volume; this.setVolume = v => { me.volume = v; me.quiet = Math.min(me.quiet, v); };
+  const run = setInterval(() => { if (me.live) me.at += .05; }, 50);
+  setTimeout(() => me.gone || ((window.badTubes || []).includes(o.videoId) ? o.events.onError({ data: 150 }) : window.mute ? o.events.onAutoplayBlocked() : (me.live = true, o.events.onStateChange({ data: 1 }))), 20); } }; onYouTubeIframeAPIReady();"""
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -42,9 +50,15 @@ def check(name, ok, detail=""):
     if not ok: bad.append(name)
 
 
+async def elsewhere(route):
+    url = route.request.url
+    if url == "https://www.youtube.com/iframe_api": await route.fulfill(content_type="text/javascript", body=TUBE)
+    else: outside.append(url); await route.abort()
+
+
 async def new_page(browser, w=390, h=844, now=TODAY, **more):
-    ctx = await browser.new_context(viewport={"width": w, "height": h}, timezone_id="Asia/Bangkok", **more)
-    page = await ctx.new_page(); await page.add_init_script(TOOLS)
+    ctx = await browser.new_context(viewport={"width": w, "height": h}, timezone_id="Asia/Bangkok", **more); ctx.set_default_timeout(9000)
+    await ctx.route(lambda url: not url.startswith((URL, "blob:", "data:", "about:")), elsewhere); page = await ctx.new_page(); await page.add_init_script(TOOLS)
     # 电脑忙的时候，浏览器会误报“预加载的字体没用上”，不算
     page.on("console", lambda m: errors.append(m.text) if m.type in ("error", "warning") and "link preload" not in m.text else None)
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -66,10 +80,18 @@ async def content(browser):
         if (!['name', 'lang', 'quote', 'scene', 'find'].every(k => str(f[k])) || typeof f.who !== 'string') out.push(no + ' 影视缺字段');
         if (f.lang !== 'zh' && !str(f.zh)) out.push(no + ' 外语原话缺译文');
         if (!v.old || !str(v.old.line) || !str(v.old.by)) out.push(no + ' 古诗文缺字段'); });
+      for (const [kind, all] of [['song', VERSES.map(v => v.song.name)], ['film', VERSES.map(v => v.film.name)]]) {
+        all.filter(n => typeof CLIPS[kind][n] !== 'string').forEach(n => out.push(`clips.js 里没有“${n}”，没有官方来源就写空字符串`));
+        Object.keys(CLIPS[kind]).filter(n => !all.includes(n)).forEach(n => out.push(`clips.js 里的“${n}”在 data.js 里找不到`));
+        Object.values(CLIPS[kind]).join(' ').split(' ').filter(Boolean).forEach(x => { const m = x.match(/^([ctm]:)?[\\w-]{11}(@(\\d+)-(\\d+))?$/); if (!m) out.push('来源写错了：' + x); else if (m[2] && (m[4] - m[3] < 20 || m[4] - m[3] > 65)) out.push('一段要 20 到 65 秒：' + x); }); }
       const t = VERSES.map(v => v.title); if (new Set(t).size !== t.length) out.push('有重复的标题');
       if (STAGES.length !== 6 || STAGES.some(s => s.battles.length !== 5)) out.push('路线要六段，每段五仗');
       return [VERSES.length, out, t.join(''), VERSES.flatMap(v => v.lines).join('') + STAGES.map(s => s.name).join(''), VERSES.map(v => v.old.line + v.old.by).join('')]; }""")
-    check(f"内容 {r[0]} 份，字段齐全", not r[1], r[1])
+    check(f"内容 {r[0]} 份，字段齐全，每部片每首歌都登记过来源", not r[1], r[1])
+    credits = (ROOT / "bgm" / "CREDITS.md").read_text(encoding="utf-8"); bgm = await page.evaluate("BGM")
+    lost = [b["name"] for b in bgm if not (ROOT / b["file"]).is_file() or f'"{b["name"]}"' not in credits or b["by"] not in credits or not b["url"].startswith("https://")]
+    extra = {p.name for p in (ROOT / "bgm").glob("*.mp3")} - {Path(b["file"]).name for b in bgm}
+    check("背景音乐七首都在，都署了名，没有来路不明的音频", len(bgm) == 7 and not lost and not extra, (lost, extra))
     try:
         from fontTools.ttLib import TTFont
         lack = lambda f, text: "".join(sorted({c for c in text if ord(c) > 0x7F} - {chr(c) for c in TTFont(ROOT / "fonts" / f).getBestCmap()}))
@@ -163,11 +185,15 @@ async def month(browser, w, h):
 
 
 async def battles(browser):
-    page = await new_page(browser); await page.goto(URL); studs = page.locator(".stud.on")
+    page = await new_page(browser); await page.goto(URL); studs = page.locator(".stud.on"); text = page.inner_text; shown = lambda s: page.locator(s).is_visible()
     await page.click("text=从这一段打起 >> nth=0"); check("换到第二段", (await page.inner_text("#stageName")).startswith("第二段"))
     await page.click("#win"); await page.fill("#result", "<b>问了</b> 1 个人"); await page.press("#result", "Enter"); await page.reload()
     check("赢一仗，刷新后还在，尖括号当文字显示", await studs.count() == 1 and "<b>问了</b> 1 个人" in await page.evaluate("document.querySelector('#log li').textContent"))
-    task = await page.inner_text("#task"); await page.click("#skip"); check("先换一仗", await page.inner_text("#task") != task)
+    check("一天一仗：赢了就收工，下一仗标成明天的", await text("#nowLabel") == "今天赢了，明天打这一仗" and not await shown("#win") and not await shown("#skip") and await shown("#more"), await text("#nowLabel"))
+    if SHOTS: await page.screenshot(path=SHOTS / "phone-won.png", full_page=True)
+    await page.click("#more"); check("还有劲，点一下能接着打", await text("#nowLabel") == "今天再打一仗" and await shown("#win") and not await shown("#more"), await text("#nowLabel"))
+    task = await text("#task"); await page.click("#skip"); check("先换一仗", await text("#task") != task)
+    await at(page, TODAY + datetime.timedelta(1)); await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); check("第二天又是今天这一仗", await text("#nowLabel") == "今天这一仗" and await shown("#win"), await text("#nowLabel"))
     full = {"pos": 29, "log": [{"d": "2026-12-20", "i": i, "t": "x"} for i in range(29)]}
     await page.evaluate("([k, v]) => localStorage.setItem(k, v)", [KEY, json.dumps(full)]); await page.reload()
     await page.click("#win"); await page.press("#result", "Enter"); check("打完三十仗，三十颗钉全亮", await studs.count() == 30, await studs.count())
@@ -197,11 +223,80 @@ async def play(browser):
     check("放完能收住，鼓面换回题目", await page.evaluate("document.body.className === '' && $('title').textContent === VERSES[0].title")); await page.context.close()
 
 
+# 鼓点缩到 0.6 秒，省时间；bgm 是页面里那个看不见的音乐播放器
+QUICK = """const A = window.Audio; window.Audio = function () { return window.bgm = new A(); }; window.drums = 0;
+  document.addEventListener('DOMContentLoaded', () => { if (!window.DrumMusic) return; const s = DrumMusic.schedule; DrumMusic.schedule = (c, t, o) => { drums++; const r = s(c, t, o); r.end = t + .6; return r; }; });
+  window.now = () => [!bgm.paused, document.body.className === 'playing', !!document.querySelector('.on .player:not([hidden])'), $('music').textContent].join(); window.tune = () => bgm.src.split('/').pop();"""
+
+
+async def music(browser):
+    # 鼓、背景音乐、电影原声、歌，同一时间只响一样。now 依次是：音乐在响、鼓在响、有片子或歌开着、最上面那个按钮写的什么
+    page = await new_page(browser); text = page.inner_text; shown = lambda s: page.locator(s).is_visible(); wait = page.wait_for_timeout; ask = page.evaluate; tap = page.click
+    await page.add_init_script(QUICK); until = page.wait_for_function; OFF, ON, DRUM = "false,false,false,放音乐", "true,false,false,停音乐", "false,true,false,"
+    await page.goto(f"{URL}?d=2026-12-22"); await wait(80); check("打开页面时不出声，也不先下载音乐", await ask("now()") == OFF and not await ask("bgm.src"), await ask("now()"))
+    await ask("$('drum').click(); $('drum').click()"); await wait(300); a = await ask("now()"), await ask("drums"); await until("!bgm.paused && bgm.currentTime > 0"); b = await ask("now()"), await ask("tune()")
+    check("鼓放完，背景音乐自己接上，星期二从第二首开始；连点两下，鼓只响一遍", a == (DRUM + "放音乐", 1) and b == (ON, "undaunted.mp3"), (a, b))
+    await tap("#drum"); await wait(200); a = await ask("now()"); await tap("#drum"); await wait(150); check("再点鼓，音乐先让开；半路点停，音乐接着放", (a, await ask("now()")) == (DRUM + "停音乐", ON), a)
+    SONG, TUBE = "#songHear .listen", "tubes.at(-1)"; SHUT = "$('songBox').hidden && $('filmBox').hidden"
+    await tap(SONG); await until("window.tubes && tubes.length === 1"); await wait(80); a = await ask("now()"), await text(SONG), await ask("[tubes[0].id, tubes[0].o.host, tubes[0].at >= 50 && tubes[0].at < 51]"), await ask("(b => Math.min(b.width, b.height))(box($('songBox')))"), await text("#song .note")
+    check("放歌时音乐让开，直接从副歌放起，播放器够大，用不留记录的网址", a[:3] == ("false,false,true,停音乐", "收起", ["Pf3Ecmnonik", "https://www.youtube-nocookie.com", True]) and a[3] >= 200 and a[4] == "放到 1:31自己停。想往下听，拖一下进度条。", a)
+    await ask("tubes[0].at = 90"); await wait(400); await ask("tubes[0].at = 91.2"); await wait(400); a = await ask("[tubes[0].gone, tubes[0].quiet]"); await ask("tubes[0].at = 200"); await wait(400)
+    check("拖过进度条，就不再到点自己停，声音也不会变小", a == [False, 80] and not await ask("tubes[0].gone") and not await shown("#song .note"), a)
+    await ask("tubes[0].at = 30.5"); await wait(200); await tap("#songHear >> text=以后从这里放"); a = await text("#song .note"); await tap(SONG); await wait(100); b = await shown("#songHear >> text=改回原来的起点"); await ask("window.ahead = 40.6"); await tap(SONG); await wait(300); c = await ask("tubes[1].o.playerVars.start"), await ask("now()")
+    await until(SHUT); check("能把起点改到自己想要的地方，长短不变；到点声音收小，自己停，音乐接着放", a == "记住了，以后从 0:30 放起。" and b and c == (30, "false,false,true,停音乐") and await ask("tubes[1].quiet") < 60 and await ask("now()") == ON, (a, b, c, await ask("tubes[1].quiet")))
+    await tap("#songHear >> text=改回原来的起点"); await ask("ahead = 0"); await tap(SONG); await wait(100); check("起点能改回来", await ask("tubes[2].o.playerVars.start") == 50 and not await shown("#songHear >> text=改回原来的起点"))
+    await tap("#filmHear .listen"); await wait(120); a = await ask("[tubes[2].gone, tubes[3].id, tubes[3].o.playerVars.start, document.querySelectorAll('.player:not([hidden])').length]"), await text("#film .note"); check("改放电影，歌就停了", a == ([True, "70NhEBzLKU8", 40, 1], "放到 1:12，接着放今天的歌。想往下看，拖一下进度条。"), a)
+    if SHOTS: await page.locator("#film").scroll_into_view_if_needed(); await page.screenshot(path=SHOTS / "phone-film.png")
+    await ask("tubes[3].o.events.onStateChange({ data: 0 })"); await wait(150); a = await ask("now()"), await ask("[tubes[3].gone, !$('filmBox').children.length, tubes[4].id]"); await ask("tubes[4].o.events.onStateChange({ data: 0 })"); await wait(150)
+    check("片子放完自己收起，接着放歌，歌放完音乐再接上", a == ("false,false,true,停音乐", [True, True, "Pf3Ecmnonik"]) and await ask("now()") == ON, (a, await ask("now()")))
+    await ask("window.mute = true"); await tap(SONG); await wait(120); a = await text("#song .note"); await tap(SONG); await ask("mute = false"); await tap("#filmHear .listen"); await wait(120); await ask("mute = true; tubes.at(-1).o.events.onStateChange({ data: 0 })"); await wait(200)
+    check("浏览器不让自己响：你点的会告诉你再点一下，自己接上来的就算了", "点一下画面里的播放键" in a and await ask("now()") == ON, (a, await ask("now()"))); await ask("mute = false")
+    await ask("window.badTubes = ['70NhEBzLKU8', 'GAp2_0JJskk']"); await tap("#filmHear .listen"); await wait(250); a = await ask("tubes.at(-1).id"), await text("#film .note")
+    check("来源放不了就自动换下一个，换成了什么会说明", a == ("fDUFP7EeXLE", "片里另一段在你这儿放不了，换成了预告片。"), a)
+    await tap("#filmHear .listen"); await ask("badTubes.push('fDUFP7EeXLE')"); await tap("#filmHear .listen"); await wait(250); a = await text("#film .note"), await ask("now()")
+    check("全都放不了，会告诉你怎么办，音乐接着放", "多半是地区限制" in a[0] and a[1] == ON and await shown("#filmHear a"), a)
+    await tap("#songHear .listen"); await wait(100); await tap('button.day[data-d="2026-12-21"]'); await wait(100); check("换一天，正在放的歌会停，音乐不断", await ask("now()") == ON and await ask("tubes.at(-1).gone"), await ask("now()"))
+    await tap("#tuneNext"); await wait(150); a = await ask("tune()"); await ask("bgm.dispatchEvent(new Event('ended'))"); await wait(150); a = a, await ask("tune()"), await text("#tuneName")
+    check("换一首；一首放完接下一首；署名跟着换", a[:2] == ("patagonia.mp3", "song-of-the-forge.mp3") and a[2].startswith("Song Of The Forge，Scott Buckley 作曲。按 CC BY 4.0"), a)
+    await ask("bgm.pause()"); await wait(60); check("耳机或锁屏上按了暂停，按钮跟着变", await ask("now()") == OFF, await ask("now()"))
+    await tap("#music"); await wait(60); a = await ask("now()"); await tap("#music"); await wait(60); a = a, await ask("now()"); await page.reload(); await tap("#drum"); await until("$('hint').textContent === '再来一遍'"); await wait(150)
+    check("停了音乐会记住，下次敲完鼓不再自己响", a == (ON, OFF) and await ask("now()") == OFF, (a, await ask("now()")))
+    await page.goto(f"{URL}?d=2027-01-06"); check("没有官方来源的，不给放的按钮，给搜索链接", not await shown("#filmHear .listen") and "search_query" in await page.get_attribute("#filmHear a:visible", "href"))
+    await page.goto(f"{URL}?d=2026-12-29"); check("有正好那一段的，就不用出去找", await text("#filmHear .listen") == "放这一段原声" and not await shown("#filmHear a"), await text("#filmHear")); await page.context.close()
+
+
+async def own(browser):
+    page = await new_page(browser); text = page.inner_text; shown = lambda s: page.locator(s).is_visible(); wait = page.wait_for_timeout; ask = page.evaluate
+    await page.add_init_script(QUICK); await page.goto(f"{URL}?d=2026-12-29")
+    with tempfile.TemporaryDirectory() as tmp:
+        async def pick(button, *names):
+            paths = [Path(tmp) / n for n in names]
+            for p in paths:                                               # 当作“自己的文件”：半秒的小声音；名字里带“整首”的有两分钟，60 秒到 105 秒最响
+                with wave.open(str(p), "wb") as w:
+                    w.setparams((1, 2, 8000, 0, "NONE", "")); loud, low = bytes([0, 64, 0, 192]) * 4000, bytes([0, 4, 0, 252]) * 4000; w.writeframes(low * 60 + loud * 45 + low * 15 if "整首" in p.name else loud[:8000])
+            async with page.expect_file_chooser() as f: await page.click(button)
+            await (await f.value).set_files(paths); await wait(200)
+        await pick("#songHear button.text:visible", "随便什么名字.wav"); a = await ask("[document.querySelector('#songBox audio').src.startsWith('blob:'), $('songBox').clientHeight < 200]"), await text("#songHear .listen")
+        await page.wait_for_function("$('songBox').hidden"); await page.reload(); await wait(150); note = await text("#song .note")
+        check("放自己的歌：选了就放，放完收起，刷新还在", a == ([True, True], "收起") and await text("#songHear .listen") == "放我的文件" and "随便什么名字.wav" in note and "没有上传" in note, (a, note))
+        await page.click("#songHear button.text:visible"); await page.reload(); await wait(150); check("换回原来的", await text("#songHear .listen") == "放最燃的一段" and not await shown("#song .note"))
+        await pick("#songHear button.text:visible", "整首.wav"); sec = "document.querySelector('.player audio').currentTime"; await page.wait_for_function(sec + " > 59"); a = await ask(sec), await text("#song .note"); await page.click("#songHear .listen"); await page.reload(); await wait(150)
+        await page.click("#songHear .listen"); await page.wait_for_function(sec + " > 0"); b = await ask(sec); await ask(sec + " = 20"); await wait(400); await page.click("#songHear >> text=以后从这里放"); await page.click("#songHear .listen"); await page.reload(); await wait(150); await page.click("#songHear .listen"); await page.wait_for_function(sec + " > 0"); c = await ask(sec), await text("#song .note")
+        check("自己的整首歌，从最响的一段放起，刷新还记得；起点也能改", 59 <= a[0] < 63 and a[1].startswith("放到 1:45") and 59 <= b < 63 and 19 <= c[0] < 23 and c[1].startswith("放到 1:05"), (a, b, c)); await page.click("#songHear .listen"); await page.click("#songHear button.text:visible")
+        await pick("#tuneOwn", "甲.wav", "乙.wav"); a = await ask("bgm.src.startsWith('blob:')"), await ask("now()"); await page.reload(); await wait(150); b = await text("#tuneName")
+        await page.click("#tuneOwn"); check("背景音乐换成自己的，刷新还在，也能换回来", a == (True, "true,false,false,停音乐") and "你自己的 2 首" in b and "CC BY 4.0" in await text("#tuneName"), (a, b))
+        await page.click(".all summary"); await pick("#many", "南征北战 - 骄傲的少年.wav", "Don't Stop Me Now (Live).wav", "洛奇 6 街头.wav", "旅行录像.wav"); a = await text("#manyNote")
+        await page.goto(f"{URL}?d=2027-01-17"); await wait(150); b = await text("#songHear .listen"), await text("#filmHear .listen"); await page.goto(f"{URL}?d=2026-12-27"); await wait(150)
+        check("一次放进很多个文件，按名字对上，长名字优先", "存好了 3 个：骄傲的少年、Don’t Stop Me Now、洛奇 6。" in a and "没对上 1 个：旅行录像.wav" in a and b == ("放我的文件", "放预告片里的一段") and await text("#songHear .listen") == "放最燃的一段", (a, b))
+    await page.context.close()
+
+
 async def calm(browser):
     page = await new_page(browser, reduced_motion="reduce"); await page.goto(URL); await page.click("#drum"); await page.wait_for_timeout(700)
     n = await page.evaluate("document.getAnimations().filter(a => !(a instanceof CSSTransition)).length"); check("系统设了“减少动态效果”，鼓不晃", n == 0, n); await page.context.close()
 
 
+# 整页截图时，Chromium 会把最上面那排日子挪一下，图里可能停在第一周。是截图的毛病，页面没事，history 那一项量过
 async def shots(browser):
     if not SHOTS: return
     async def one(name, w, h):
@@ -215,11 +310,16 @@ async def main():
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
         n = await content(browser)
-        await asyncio.gather(play(browser), history(browser), battles(browser), sound(browser), calm(browser), shots(browser),
-                             *(layout(browser, n, w) for w in (320, 390, 1000, 1360)),
-                             *(month(browser, w, h) for w, h in ((320, 640), (390, 844), (1000, 800), (1360, 860))))
+        jobs = [play, music, own, history, battles, sound, calm, shots, *(functools.partial(layout, n=n, w=w) for w in (320, 390, 1000, 1360)),
+                *(functools.partial(month, w=w, h=h) for w, h in ((320, 640), (390, 844), (1000, 800), (1360, 860)))]
+        async def run(j):                                                 # 一项半路出错，别的照样跑完
+            name = getattr(j, "func", j).__name__
+            try: await j(browser)
+            except Exception as e: check(f"{name} 没跑完", False, " / ".join(str(e).split("\n")[:3]))
+        await asyncio.gather(*(run(j) for j in jobs if not ONLY or getattr(j, "func", j).__name__ in ONLY))
+    check("没点之前不连外面的网址，点了也只连 YouTube", not outside, outside[:5])
     check("控制台没有报错", not errors, errors)
-    print(f"\n有 {len(bad)} 项不对，先别推送" if bad else "\n全部通过"); sys.exit(bool(bad))
+    print(f"\n有 {len(bad)} 项不对，先别推送" if bad else "\n全部通过" if not ONLY else "\n这几项通过，上线前还要全跑一遍"); sys.exit(bool(bad))
 
 
 asyncio.run(main())

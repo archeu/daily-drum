@@ -18,6 +18,7 @@
 <header class="top">
   <h1>每日一鼓</h1>
   <button class="text" id="back" type="button" hidden>回到今天</button>
+  <button class="text" id="music" type="button" data-music>放音乐</button>
   <nav class="days" id="days" aria-label="选日子">
     <button class="flip" id="older" type="button"></button>
     <button class="month" id="month" type="button" aria-expanded="false" aria-controls="strip"></button>
@@ -45,6 +46,7 @@
       <div class="acts" id="acts">
         <button class="stud-button" id="win" type="button">打完了</button>
         <button class="text" id="skip" type="button">先换一仗</button>
+        <button class="text" id="more" type="button" hidden>还有劲，今天接着打</button>
       </div>
       <form id="report" hidden>
         <label for="result">战果写一句</label>
@@ -63,29 +65,48 @@
   <section class="cheer" aria-labelledby="cheerName">
     <div class="wrap">
       <h2 id="cheerName">今天来助阵的</h2>
-      <div class="film">
-        <blockquote class="screen">
-          <p id="quote"></p>
-          <p id="quoteZh"></p>
-        </blockquote>
+      <div class="film" id="film">
+        <div class="screen">
+          <div class="player" id="filmBox" hidden></div>
+          <blockquote>
+            <p id="quote"></p>
+            <p id="quoteZh"></p>
+          </blockquote>
+        </div>
         <p class="big" id="filmName"></p>
         <p id="filmScene"></p>
-        <a id="filmLink" target="_blank" rel="noopener">去看这一段</a>
+        <div class="hear" id="filmHear"></div>
       </div>
-      <div class="song">
+      <div class="song" id="song">
         <svg class="record" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="99" fill="#1C100D"/><g fill="none" stroke="#4A3630" stroke-width="1"><circle cx="100" cy="100" r="88"/><circle cx="100" cy="100" r="77"/><circle cx="100" cy="100" r="66"/><circle cx="100" cy="100" r="55"/></g><circle cx="100" cy="100" r="38" fill="#EFD5A2"/><circle cx="100" cy="100" r="6" fill="#A8171B"/></svg>
         <div>
           <p class="big" id="songName"></p>
           <p id="songWhy"></p>
-          <a id="songLink" target="_blank" rel="noopener">去听这首歌</a>
+        </div>
+        <div class="under">
+          <div class="player" id="songBox" hidden></div>
+          <div class="hear" id="songHear"></div>
         </div>
       </div>
       <figure class="scroll">
         <blockquote id="oldLine"></blockquote>
         <figcaption id="oldBy"></figcaption>
       </figure>
+      <div class="tune">
+        <p class="big">背景音乐</p>
+        <p id="tuneName"></p>
+        <div class="hear">
+          <button class="listen" type="button" data-music>放音乐</button>
+          <button class="text" id="tuneNext" type="button">换一首</button>
+          <button class="text" id="tuneOwn" type="button">换成我自己的</button>
+        </div>
+        <p class="note" id="tuneNote" role="status"></p>
+      </div>
       <details class="all">
         <summary>整张歌单和片单</summary>
+        <p class="small">手里有音乐和片段的文件，可以一次全选进来。文件名里带上歌名或片名，就会自动对上，歌会从最响的一段放起。文件只存在这台设备的浏览器里，不上传。</p>
+        <button class="text" id="many" type="button">一次放进很多个文件</button>
+        <p class="note" id="manyNote" role="status"></p>
         <ul id="all"></ul>
       </details>
     </div>
@@ -94,6 +115,7 @@
   <section class="route" aria-labelledby="routeName">
     <div class="wrap">
       <h2 id="routeName"><span class="phrase">从没头绪，</span><span class="phrase">到认准一件事</span></h2>
+      <p class="rule">一天打一仗，共 30 仗，约一个月走完。</p>
       <ol id="route"></ol>
       <details id="logBox">
         <summary id="logSummary"></summary>
@@ -104,8 +126,11 @@
     </div>
   </section>
 </main>
+<input type="file" id="file" accept="audio/*,video/*" hidden>
 <script src="data.js"></script>
+<script src="clips.js"></script>
 <script src="music.js"></script>
+<script src="sound.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

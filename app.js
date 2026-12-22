@@ -79,7 +79,6 @@
   }
   const showTitle = () => { const t = verse.title; t.length === 4 ? face([t.slice(0, 2), t.slice(2)], 4.5) : face([t], 2.5); };
 
-  const find = q => "https://www.youtube.com/results?search_query=" + encodeURIComponent(q);
   function renderDay() {
     const d = viewDay();
     verse = verseOf(d);
@@ -93,13 +92,12 @@
     $("cheerName").textContent = view ? "这一天来助阵的" : "今天来助阵的";
     $("songName").textContent = verse.song.name; $("songName").lang = /[\u3040-\u30ff]/.test(verse.song.name) ? "ja" : /[\u4e00-\u9fff]/.test(verse.song.name) ? "zh-CN" : "en";
     $("songWhy").textContent = `${verse.song.by}。${verse.song.why}`;
-    $("songLink").href = find(`${verse.song.name} ${verse.song.by}`);
     const zh = verse.film.lang === "zh", size = verse.film.quote.length * (verse.film.lang === "en" ? .55 : 1);
     if (zh) soft("quote", verse.film.quote); else $("quote").textContent = verse.film.quote;
     $("quote").lang = zh ? "zh-CN" : verse.film.lang; $("quote").className = size > 30 ? "long" : size > 14 ? "" : "short"; $("quote").style.setProperty("--n", Math.ceil(size));
     soft("quoteZh", verse.film.zh); $("quoteZh").hidden = zh;
     $("filmName").textContent = `${verse.film.who ? verse.film.who + "，" : ""}《${verse.film.name}》`; $("filmScene").textContent = verse.film.scene;
-    $("filmLink").href = find(verse.film.find);
+    sound.day(verse, d);
     const poem = phrases(verse.old.line); $("oldLine").style.setProperty("--cols", poem.length);
     $("oldLine").replaceChildren(...poem.map(x => make("span", "", x))); $("oldBy").textContent = verse.old.by;
     $("back").hidden = !view;
@@ -174,16 +172,9 @@
   }
   $("back").addEventListener("click", () => { go(null); focusDay(); });
 
-  // 整张歌单和片单
-  $("all").replaceChildren(...VERSES.map(v => {
-    const li = make("li");
-    [[v.song.name, `${v.song.name} ${v.song.by}`], [`《${v.film.name}》`, v.film.find]].forEach(([t, q]) => {
-      const a = make("a", "", t); a.href = find(q); a.target = "_blank"; a.rel = "noopener"; li.append(a); });
-    return li;
-  }));
-
   // ---- 擂鼓 ----
-  let ctx, run, raf;
+  let ctx, run, raf, waking = false;
+  const sound = Sound({ on: () => !!run, stop: () => { run.stop(); finish(); } });      // 背景音乐、电影原声、歌都归它管
   const audio = () => { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); return ctx.state === "suspended" ? ctx.resume() : Promise.resolve(); };
   const sticks = [-1, 1].map(side => {
     const g = el("g", { class: "stick" }, [el("path", { d: "M-6 8L-8 142a8 8 0 0 0 16 0L6 8z", class: "wood" }), el("ellipse", { cx: 0, cy: 0, rx: 13, ry: 17, class: "tip" })]);
@@ -197,18 +188,21 @@
     ring.animate([{ r: "40px", opacity: .5 * v }, { r: "156px", opacity: 0 }], { duration: 420, easing: "ease-out" });
     if (run) sticks[hand ^= 1].animate([{ transform: "translateY(26px)" }, { transform: "translateY(0)", offset: .3 }, { transform: "translateY(26px)" }], { duration: 200, easing: "ease-out" });
   }
-  function finish() {
+  function finish(whole) {                                              // whole：一整段放完了，不是半路点停的
     cancelAnimationFrame(raf); run = null;
     document.body.classList.remove("playing");
     [...$("lines").children].forEach(p => p.classList.remove("lit"));
     showTitle();
     $("hint").textContent = "再来一遍";
+    sound.after(whole);
   }
   const slam = e => { if (!calm.matches) e.animate([{ transform: "scale(1.7)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 160, easing: "cubic-bezier(.2,.9,.3,1)" }); };
   const land = () => { thump(1); slam($("title")); };                 // 打开页面、换一天时，题目砸到鼓面上（没有声音）
   async function play() {
     if (run) { run.stop(); finish(); return; }
-    try { await audio(); } catch (_) { $("hint").textContent = "这个浏览器放不了声音"; return; }
+    if (waking) return;                                                 // 头一回点要等声音打开，这时连点两下只算一下
+    waking = true; sound.drum();
+    try { await audio(); } catch (_) { $("hint").textContent = "这个浏览器放不了声音"; sound.after(); return; } finally { waking = false; }
     const wd = viewDay().getDay();
     run = DrumMusic.schedule(ctx, ctx.currentTime + .12, { bpm: [104, 118, 122, 116, 124, 126, 100][wd], key: [-2, 0, 2, -1, 1, 3, -3][wd] });
     document.body.classList.add("playing");
@@ -222,12 +216,13 @@
         ps.forEach((p, i) => p.classList.toggle("lit", i <= l));
         face(rows(text[l]).map(bare), 7); slam($("title")); l++;
       }
-      if (t >= me.end) finish(); else raf = requestAnimationFrame(tick);
+      if (t >= me.end) finish(true); else raf = requestAnimationFrame(tick);
     })();
   }
   $("drum").addEventListener("click", play);
 
-  // ---- 路线 ----
+  // ---- 路线：一天打一仗。赢了就收工，下一仗留给明天；还有劲，点一下接着打 ----
+  let more = false;
   const doneSet = () => new Set(state.log.map(x => x.i));
   function nextFrom(i) {
     const done = doneSet();
@@ -238,7 +233,9 @@
     const s = Math.floor(state.pos / PER), st = STAGES[s], done = doneSet();
     $("stageName").textContent = `第${NUM[s]}段：${st.name}`;
     soft("why", st.why); soft("pass", st.pass);
-    $("nowLabel").textContent = state.log.some(x => x.d === todayIso()) ? "今天已经赢了一仗，下一仗是" : "今天这一仗";
+    const wonToday = state.log.some(x => x.d === todayIso()), rest = wonToday && !more;
+    $("nowLabel").textContent = rest ? "今天赢了，明天打这一仗" : wonToday ? "今天再打一仗" : "今天这一仗";
+    $("win").hidden = $("skip").hidden = rest; $("more").hidden = !rest;
     soft("task", st.battles[state.pos % PER]);
     $("acts").hidden = false; $("report").hidden = true;
     $("route").replaceChildren(...STAGES.map((x, i) => {
@@ -260,11 +257,12 @@
     drawStuds();
   }
   $("win").addEventListener("click", () => { $("acts").hidden = true; $("report").hidden = false; $("status").textContent = ""; $("result").focus(); });
+  $("more").addEventListener("click", () => { more = true; $("status").textContent = ""; renderBattle(); });
   $("skip").addEventListener("click", () => { state.pos = nextFrom(state.pos); save(); $("status").textContent = "先放一放，换了一仗。"; renderBattle(); });
   $("report").addEventListener("submit", e => {
     e.preventDefault();
     const s = Math.floor(state.pos / PER), text = $("result").value.trim() || STAGES[s].battles[state.pos % PER];
-    state.log.push({ d: todayIso(), i: state.pos, t: text }); state.pos = nextFrom(state.pos);
+    state.log.push({ d: todayIso(), i: state.pos, t: text }); state.pos = nextFrom(state.pos); more = false;
     const ok = save(); $("result").value = ""; renderBattle(); drawStrip();
     const lit = drawStuds(), stud = studs[lit - 1];
     $("hint").textContent = `第 ${state.log.length} 颗铜钉，钉上了`;
@@ -284,7 +282,7 @@
   // 过了零点再回到页面，换成新的一天
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { if (run) { run.stop(); finish(); } }
-    else if (todayIso() !== openedOn) { openedOn = todayIso(); go(null); renderBattle(); }
+    else if (todayIso() !== openedOn) { openedOn = todayIso(); more = false; go(null); renderBattle(); }
   });
   renderDay(); renderBattle();
   document.fonts.ready.then(land);
