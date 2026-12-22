@@ -123,7 +123,7 @@ window.Sound = function (drum) {
       if (say) return say;
       if (!me.on) return file ? `用的是你自己的文件：${file.name}。只存在这台设备上，没有上传。` : "";
       if (!part) return file ? "" : WAIT;
-      return part.b && !part.free ? `放到 ${mark(part.b)}${next && next.can() ? "，接着放今天的歌" : "自己停"}。想往下${film ? "看" : "听"}，拖一下进度条。` : "";
+      return part.b && !part.free ? `放到 ${mark(part.b)}${next && next.can() ? "，接着放今天的歌" : " 自己停"}。想往下${film ? "看" : "听"}，拖一下进度条。` : "";
     }
     function draw() {
       btn.hidden = !file && !list.length; btn.classList.toggle("on", me.on); btn.setAttribute("aria-expanded", me.on);
@@ -144,14 +144,17 @@ window.Sound = function (drum) {
     const lose = text => { me.close(); lost = true; k = 0; say = text; draw(); };
     // 自己放完的：片子后面接歌，歌后面接背景音乐。你已经翻到别处去了，就直接接背景音乐
     const done = () => { const r = box.getBoundingClientRect(), here = r.bottom > 0 && r.top < innerHeight; me.close(true); if (here && next && next.can()) next.start(true); else settle(); };
-    function watch(time, volume, a, b, long) {
-      let was = time(), at = performance.now(); clearInterval(timer); part = { a, b, time, volume, free: false };
+    // 盯着放到哪了，到点收声、收起。p 是播放器：time 放到第几秒，live 正在放没有，long 全长，volume 调音量
+    function watch(p, a, b) {
+      let was = p.time(), at = performance.now(), wait = 20; clearInterval(timer); part = { a, b, free: false, time: p.time, volume: p.volume };
       timer = setInterval(() => {
-        const t = time(), now = performance.now(), hop = t - was, lag = (now - at) / 1000, end = long && was > long() - 2.5; was = t; at = now;
+        const now = performance.now(), lag = (now - at) / 1000; at = now; if (!p.live()) return;      // 暂停、缓冲、插播广告的时候不看
+        const t = p.time(), hop = t - was, end = p.long && was > p.long() - 2.5; was = t;
+        if (wait) { wait = Math.abs(t - part.a) > 2 ? wait - 1 : 0; return; }      // 广告刚完，读到的可能还是广告的时间，等它到了起点再算，最多等三秒
         if (hop < -2 && end) { done(); return; }                          // YouTube 的竖屏短片放完不停，会从头再来，这时候也算放完
-        if (Math.abs(hop) > 2 && Math.abs(hop - lag) > 2 && Math.abs(t - part.a) > 2 && !part.free) { part.free = true; volume(1); draw(); }
+        if (Math.abs(hop) > 2 && Math.abs(hop - lag) > 2 && Math.abs(t - part.a) > 2 && !part.free) { part.free = true; p.volume(1); draw(); }
         if (!part.b || part.free || t < part.b) return;
-        if (t < part.b + FADE) volume(1 - (t - part.b) / FADE); else done();
+        if (t < part.b + FADE) p.volume(1 - (t - part.b) / FADE); else done();
       }, 150);
       draw();
     }
@@ -169,7 +172,7 @@ window.Sound = function (drum) {
         f.a = t; f.b = t && t + LONG; keep(`${kind}:${f.of}`, f).catch(() => {}); if (now !== turn) return; say = ""; draw();
       }
       v.onloadedmetadata = () => {
-        if (f.a) v.currentTime = f.a; watch(() => v.currentTime, dimmer(() => v.volume, x => v.volume = x), f.a || 0, f.b || 0);
+        if (f.a) v.currentTime = f.a; watch({ time: () => v.currentTime, live: () => !v.paused, volume: dimmer(() => v.volume, x => v.volume = x) }, f.a || 0, f.b || 0);
         if (!f.b && v.duration > 2 * LONG) { say = "从头放起。拖到想要的地方，点“以后从这里放”。"; draw(); }
       };
       v.onplay = () => hush(me); v.onended = done; v.onerror = () => { me.close(); say = "这个文件浏览器放不了，换成 MP3 或 MP4 再试。"; draw(); };
@@ -183,6 +186,7 @@ window.Sound = function (drum) {
       const p = tube = new YT.Player(hole, { host: "https://www.youtube-nocookie.com", width: "100%", height: "100%", videoId: list[k].id, playerVars: { autoplay: 1, playsinline: 1, rel: 0, hl: "zh-CN", origin: location.origin, start: a }, events: {
         onError: () => {
           if (now !== turn) return;
+          if (part) { lose("放到一半断了，再点一次试试。"); return; }
           const was = list[k].as;
           if (++k >= list.length) { lose(`官方的来源在你这儿都放不了，多半是地区限制。${film ? "可以去 YouTube 找这一段，" : "可以去 YouTube 找这首歌，"}或者放你自己的文件。`); return; }
           if (list[k].as !== was) say = `${GOT[was]}在你这儿放不了，换成了${GOT[list[k].as]}。`;
@@ -192,7 +196,10 @@ window.Sound = function (drum) {
         onStateChange: e => {
           if (now !== turn) return;
           if (e.data === 1) hush(me);
-          if (e.data === 1 && !part) { if (say === TAP) say = ""; watch(() => p.getCurrentTime(), dimmer(() => p.getVolume(), x => p.setVolume(x)), a, b, () => p.getDuration()); }      // 片头广告不算“在放”，正片开始才计时
+          if (e.data === 1 && !part) {                                     // 片头广告不算“在放”，正片开始才计时
+            if (say === TAP) say = "";
+            watch({ time: () => p.getCurrentTime(), live: () => p.getPlayerState() === 1, long: () => p.getDuration(), volume: dimmer(() => p.getVolume(), x => p.setVolume(x)) }, a, b);
+          }
           if (e.data === 0) done();
         } } });
     }

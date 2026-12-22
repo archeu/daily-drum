@@ -17,7 +17,7 @@ window.CLIPS = {
     "洛奇": "w-GtMEwkCN0@238-292 t:-Hk-LYcavrw@112-150",
     "肖申克的救赎": "T2bE_Abo0q0@271-316 NmzuHjWmXOc@91-128",
     "哪吒之魔童降世": "nzMo4lA6Mp8@77-109",
-    "死亡诗社": "ye4KFyWu2do@116-150",
+    "死亡诗社": "t:ye4KFyWu2do@116-150",
     "三傻大闹宝莱坞": "_jdSBpH644Y@64-108",
     "飞屋环游记": "t:HWEW_qTLSEE@29-60 t:ORFWdXl_zJ4@29-62",
     "亮剑": "YvziNNeCq9w@2038-2075",

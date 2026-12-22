@@ -18,9 +18,9 @@ TODAY = datetime.datetime(2026, 12, 30, 12)  # 检查时把浏览器的“今天
 KEY = "daily-drum.v1"
 bad, errors, outside = [], [], []            # outside：页面自己去连了哪些外面的网址，应该一个都没有
 
-# 假的 YouTube 播放器：badTubes 里的来源报“不许嵌入或地区不行”；mute 是浏览器不让自己响；ahead 是一打开就已经放过了几秒；quiet 记着音量最小到过多少
-TUBE = """window.tubes = []; window.YT = { Player: function (hole, o) { const f = document.createElement('iframe'), me = { id: o.videoId, o, gone: false, at: o.playerVars.start + (window.ahead || 0), volume: 80, quiet: 80 }; hole.replaceWith(f); tubes.push(me);
-  this.destroy = () => { me.gone = true; f.remove(); clearInterval(run); }; this.getCurrentTime = () => me.at; this.getDuration = () => 240; this.getVolume = () => me.volume; this.setVolume = v => { me.volume = v; me.quiet = Math.min(me.quiet, v); };
+# 假的 YouTube 播放器：badTubes 里的来源报“不许嵌入或地区不行”；mute 是浏览器不让自己响；stale 是读到的还停在广告的时间；quiet 记着音量最小到过多少
+TUBE = """window.tubes = []; window.YT = { Player: function (hole, o) { const f = document.createElement('iframe'), me = { id: o.videoId, o, gone: false, at: o.playerVars.start, volume: 80, quiet: 80 }; hole.replaceWith(f); tubes.push(me);
+  this.destroy = () => { me.gone = true; f.remove(); clearInterval(run); }; this.getCurrentTime = () => window.stale || me.at; this.getDuration = () => 240; this.getPlayerState = () => me.live ? 1 : -1; this.getVolume = () => me.volume; this.setVolume = v => { me.volume = v; me.quiet = Math.min(me.quiet, v); };
   const run = setInterval(() => { if (me.live) me.at += .05; }, 50);
   setTimeout(() => me.gone || ((window.badTubes || []).includes(o.videoId) ? o.events.onError({ data: 150 }) : window.mute ? o.events.onAutoplayBlocked() : (me.live = true, o.events.onStateChange({ data: 1 }))), 20); } }; onYouTubeIframeAPIReady();"""
 
@@ -239,17 +239,22 @@ async def music(browser):
     await tap("#drum"); await wait(200); a = await ask("now()"); await tap("#drum"); await wait(150); check("再点鼓，音乐先让开；半路点停，音乐接着放", (a, await ask("now()")) == (DRUM + "停音乐", ON), a)
     SONG, TUBE = "#songHear .listen", "tubes.at(-1)"; SHUT = "$('songBox').hidden && $('filmBox').hidden"
     await tap(SONG); await until("window.tubes && tubes.length === 1"); await wait(80); a = await ask("now()"), await text(SONG), await ask("[tubes[0].id, tubes[0].o.host, tubes[0].at >= 50 && tubes[0].at < 51]"), await ask("(b => Math.min(b.width, b.height))(box($('songBox')))"), await text("#song .note")
-    check("放歌时音乐让开，直接从副歌放起，播放器够大，用不留记录的网址", a[:3] == ("false,false,true,停音乐", "收起", ["Pf3Ecmnonik", "https://www.youtube-nocookie.com", True]) and a[3] >= 200 and a[4] == "放到 1:31自己停。想往下听，拖一下进度条。", a)
+    check("放歌时音乐让开，直接从副歌放起，播放器够大，用不留记录的网址", a[:3] == ("false,false,true,停音乐", "收起", ["Pf3Ecmnonik", "https://www.youtube-nocookie.com", True]) and a[3] >= 200 and a[4] == "放到 1:31 自己停。想往下听，拖一下进度条。", a)
     await ask("tubes[0].at = 90"); await wait(400); await ask("tubes[0].at = 91.2"); await wait(400); a = await ask("[tubes[0].gone, tubes[0].quiet]"); await ask("tubes[0].at = 200"); await wait(400)
     check("拖过进度条，就不再到点自己停，声音也不会变小", a == [False, 80] and not await ask("tubes[0].gone") and not await shown("#song .note"), a)
-    await ask("tubes[0].at = 30.5"); await wait(200); await tap("#songHear >> text=以后从这里放"); a = await text("#song .note"); await tap(SONG); await wait(100); b = await shown("#songHear >> text=改回原来的起点"); await ask("window.ahead = 40.6"); await tap(SONG); await wait(300); c = await ask("tubes[1].o.playerVars.start"), await ask("now()")
+    await ask("tubes[0].at = 30.5"); await wait(200); await tap("#songHear >> text=以后从这里放"); a = await text("#song .note"); await tap(SONG); await wait(100); b = await shown("#songHear >> text=改回原来的起点")
+    await ask("CLIPS.song['爱拼才会赢'] = 'Pf3Ecmnonik@50-52'"); await tap('button.day[data-d="2026-12-21"]'); await tap('button.day[data-d="2026-12-22"]'); await tap(SONG); await wait(300); c = await ask("tubes[1].o.playerVars.start"), await ask("now()")
     await until(SHUT); check("能把起点改到自己想要的地方，长短不变；到点声音收小，自己停，音乐接着放", a == "记住了，以后从 0:30 放起。" and b and c == (30, "false,false,true,停音乐") and await ask("tubes[1].quiet") < 60 and await ask("now()") == ON, (a, b, c, await ask("tubes[1].quiet")))
-    await tap("#songHear >> text=改回原来的起点"); await ask("ahead = 0"); await tap(SONG); await wait(100); check("起点能改回来", await ask("tubes[2].o.playerVars.start") == 50 and not await shown("#songHear >> text=改回原来的起点"))
+    await tap("#songHear >> text=改回原来的起点"); await tap(SONG); await wait(100); check("起点能改回来", await ask("tubes[2].o.playerVars.start") == 50 and not await shown("#songHear >> text=改回原来的起点"))
     await tap("#filmHear .listen"); await wait(120); a = await ask("[tubes[2].gone, tubes[3].id, tubes[3].o.playerVars.start, document.querySelectorAll('.player:not([hidden])').length]"), await text("#film .note"); check("改放电影，歌就停了", a == ([True, "70NhEBzLKU8", 40, 1], "放到 1:12，接着放今天的歌。想往下看，拖一下进度条。"), a)
     if SHOTS: await page.locator("#film").scroll_into_view_if_needed(); await page.screenshot(path=SHOTS / "phone-film.png")
     await ask("tubes[3].o.events.onStateChange({ data: 0 })"); await wait(150); a = await ask("now()"), await ask("[tubes[3].gone, !$('filmBox').children.length, tubes[4].id]"); await ask("tubes[4].o.events.onStateChange({ data: 0 })"); await wait(150)
     check("片子放完自己收起，接着放歌，歌放完音乐再接上", a == ("false,false,true,停音乐", [True, True, "Pf3Ecmnonik"]) and await ask("now()") == ON, (a, await ask("now()")))
-    await tap(SONG); await wait(100); await ask("tubes.at(-1).at = 239"); await wait(300); await ask("tubes.at(-1).at = 0.2"); await wait(300); check("短片放完从头再来的，也算放完", await ask(SHUT) and await ask("now()") == ON, await ask("now()"))
+    await tap(SONG); await wait(400); await ask("tubes.at(-1).at = 239"); await wait(300); await ask("tubes.at(-1).at = 0.2"); await wait(300); check("短片放完从头再来的，也算放完", await ask(SHUT) and await ask("now()") == ON, await ask("now()"))
+    await tap(SONG); await wait(400); await ask("tubes.at(-1).live = false; tubes.at(-1).at = 9"); await wait(400); await ask("tubes.at(-1).at = 50.6; tubes.at(-1).live = true"); await wait(200); a = await text("#song .note"); await until(SHUT)
+    check("中间插播广告，不会当成你拖了进度条", a.startswith("放到 0:52 自己停") and await ask("now()") == ON, (a, await ask("now()")))
+    await ask("window.stale = 90"); await tap(SONG); await wait(1200); a = await ask(SHUT), await ask("tubes.at(-1).quiet"); await ask("stale = 0"); check("片头广告刚完，读到的还是广告的时间，不会误当成放完了", a == (False, 80), a); await tap(SONG)
+    await tap(SONG); await wait(100); await ask("tubes.at(-1).o.events.onError({ data: 150 })"); await wait(100); check("放到一半断了，照实说，音乐接着放", await text("#song .note") == "放到一半断了，再点一次试试。" and await ask("now()") == ON, await text("#song .note"))
     await ask("window.mute = true"); await tap(SONG); await wait(120); a = await text("#song .note"); await tap(SONG); await ask("mute = false"); await tap("#filmHear .listen"); await wait(120); await ask("mute = true; tubes.at(-1).o.events.onStateChange({ data: 0 })"); await wait(200)
     check("浏览器不让自己响：你点的会告诉你再点一下，自己接上来的就算了", "点一下画面里的播放键" in a and await ask("now()") == ON, (a, await ask("now()"))); await ask("mute = false")
     await ask("window.badTubes = ['70NhEBzLKU8', 'GAp2_0JJskk']"); await tap("#filmHear .listen"); await wait(250); a = await ask("tubes.at(-1).id"), await text("#film .note")
