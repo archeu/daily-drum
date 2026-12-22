@@ -1,14 +1,14 @@
 // 每部片、每首歌在 YouTube 上的官方来源，只收片方、唱片公司、歌手本人、电视台和电影媒体的频道，
 // 不收个人上传的，那些常被删。
 // 写法：编号@起-止，单位是秒，只放这一段。片子放台词前后，歌放副歌，二十秒到一分钟。
-// 不写 @，就是片子本来就短，整个放。
+// 本来就短的片子也要写，写到结尾前两秒：YouTube 的竖屏短片放完不会停，会从头再来。
 // 按顺序试，前一个放不了就换下一个；一个都没有的写空字符串，页面会给搜索链接。
 // 片子前面的字母说明放的是什么：不带字母，就是台词那一段；c 片里另一段；t 预告片；m 配乐。
 window.CLIPS = {
   film: {
     "爆裂鼓手": "7d_jQycdQGo@88-126 c:sx-1Bmx427U@531-590",
     "千与千寻": "c:70NhEBzLKU8@40-72 t:GAp2_0JJskk@24-58 t:fDUFP7EeXLE@22-56",
-    "疯狂动物城": "c:WnwmsuomVxU",
+    "疯狂动物城": "c:WnwmsuomVxU@0-33",
     "国王的演讲": "f7131IkiSCg@105-146 t:EcxBrTvLbBM@76-112",
     "阿波罗13号": "Tid44iy6Rjs@91-127 t:KtEIMC58sZo@104-140",
     "一代宗师": "t:RUd1IOrMOs0@3-43",
@@ -27,18 +27,18 @@ window.CLIPS = {
     "洛奇 6": "kyQrl7AWeXg@158-208",
     "火星救援": "t:ej3ioOneTy8@62-112 c:lcyfDRYKDJM@3-45",
     "星际穿越": "t:0vxOhd4qlnA@76-120 t:2LqzF5WauAw@95-140 t:zSWdZVtXT7E@86-134",
-    "隐藏人物": "MHY0ybKjbx4@36-71 PcKzIDc1V-s",
+    "隐藏人物": "MHY0ybKjbx4@36-71 PcKzIDc1V-s@0-62",
     "让子弹飞": "zx4afYVCfVE@14-66 t:Dh0ZOf4nUt8@4-56",
-    "海底总动员": "y9FGsJ3PYVw@40-70 X8wWer2OJpE",
+    "海底总动员": "y9FGsJ3PYVw@40-70 X8wWer2OJpE@0-26",
     "指环王：王者归来": "ff9Jf6FMAVc@22-58",
     "终结者": "Lj5bciUc1G0@69-126",
     "加勒比海盗：黑珍珠号的诅咒": "t:naQr0uTrH_s@102-138",
-    "灌篮高手": "t:0WmTvbIDPr0 t:MUF1WLZhdXk",
+    "灌篮高手": "t:0WmTvbIDPr0@0-17 t:MUF1WLZhdXk@0-32",
     "英雄本色": "M7ZBsUf986E@196-236",
     "美国队长：复仇者先锋": "0Gx0ch9UB3M@44-84 W4DlMggBPvc@5-38",
     "星球大战：帝国反击战": "yJtk5gy7hxk@14-46",
     "蜘蛛侠：平行宇宙": "t:g4Hbz2jLxvQ@80-114 t:tg52up16eq0@106-136",
-    "挑战星期天": "Jz6txia5zWs Ebpi48s3dP8@126-176",
+    "挑战星期天": "Jz6txia5zWs@0-56 Ebpi48s3dP8@126-176",
     "海贼王": "c:LZEd-HlewK4@92-119",
     "狮子王": "t:lFzVJEksoDY@80-106",
     "花木兰": "t:MsAniqGowKE@23-70",
@@ -54,14 +54,14 @@ window.CLIPS = {
     "霸王别姬": "QBjd8KKl27U@44-67",
     "乱世佳人": "GQ5ICXMC4xY@102-140",
     "甜心先生": "7gZcQ6ddJF0@14-66 t:x1V_WduwrE8@96-132",
-    "拜见罗宾逊一家": "t:RfuiGZ4FIBg",
+    "拜见罗宾逊一家": "t:RfuiGZ4FIBg@0-28",
     "角斗士": "c:Z2FKji5UeXU@203-240 t:P5ieIbInFpg@39-80",
     "勇敢的心": "t:1NJO0jxBtMo@116-150 t:nMft5QDOHek@50-90",
     "哪吒之魔童闹海": "t:axIa5sTi9B4@52-90 t:ETlOSBR92Fs@36-66",
     "侏罗纪公园": "oijEsqT2QKQ@17-57",
     "鬼灭之刃：无限列车篇": "t:ATJYac_dORw@46-90",
     "回到未来": "c:FWG3Dfss3Jc@0-64 c:eGkon4KsBFk@53-95",
-    "玩具总动员": "xfTaOK3Cc2Y QYb3w9DaDpg@94-130"
+    "玩具总动员": "xfTaOK3Cc2Y@0-31 QYb3w9DaDpg@94-130"
   },
   song: {
     "We Will Rock You": "-tJYN-eG1zk@76-123",
@@ -83,7 +83,7 @@ window.CLIPS = {
     "真心英雄": "Ea9I6SKahnk@51-94",
     "海阔天空": "qu_FSptjRic@188-228",
     "孤勇者": "Hlp8XD0R5qo@79-117 E-MBcgOPHJg@79-117",
-    "我的未来不是梦": "eadGlKJCmg4@103-145 c2mEO4WBIgE",
+    "我的未来不是梦": "eadGlKJCmg4@103-145 c2mEO4WBIgE@0-39",
     "在路上": "",
     "追梦赤子心": "qQKQ7WZn_RE@93-149 1OWXM2kWWfs@93-149 UhdRoKiscU4@90-146",
     "相信自己": "Wj4Hxzi6fFM@43-88",      // 按响度估的

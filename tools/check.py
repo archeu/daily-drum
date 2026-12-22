@@ -20,7 +20,7 @@ bad, errors, outside = [], [], []            # outside：页面自己去连了�
 
 # 假的 YouTube 播放器：badTubes 里的来源报“不许嵌入或地区不行”；mute 是浏览器不让自己响；ahead 是一打开就已经放过了几秒；quiet 记着音量最小到过多少
 TUBE = """window.tubes = []; window.YT = { Player: function (hole, o) { const f = document.createElement('iframe'), me = { id: o.videoId, o, gone: false, at: o.playerVars.start + (window.ahead || 0), volume: 80, quiet: 80 }; hole.replaceWith(f); tubes.push(me);
-  this.destroy = () => { me.gone = true; f.remove(); clearInterval(run); }; this.getCurrentTime = () => me.at; this.getVolume = () => me.volume; this.setVolume = v => { me.volume = v; me.quiet = Math.min(me.quiet, v); };
+  this.destroy = () => { me.gone = true; f.remove(); clearInterval(run); }; this.getCurrentTime = () => me.at; this.getDuration = () => 240; this.getVolume = () => me.volume; this.setVolume = v => { me.volume = v; me.quiet = Math.min(me.quiet, v); };
   const run = setInterval(() => { if (me.live) me.at += .05; }, 50);
   setTimeout(() => me.gone || ((window.badTubes || []).includes(o.videoId) ? o.events.onError({ data: 150 }) : window.mute ? o.events.onAutoplayBlocked() : (me.live = true, o.events.onStateChange({ data: 1 }))), 20); } }; onYouTubeIframeAPIReady();"""
 
@@ -57,7 +57,7 @@ async def elsewhere(route):
 
 
 async def new_page(browser, w=390, h=844, now=TODAY, **more):
-    ctx = await browser.new_context(viewport={"width": w, "height": h}, timezone_id="Asia/Bangkok", **more); ctx.set_default_timeout(9000)
+    ctx = await browser.new_context(viewport={"width": w, "height": h}, timezone_id="Asia/Shanghai", **more); ctx.set_default_timeout(9000)
     await ctx.route(lambda url: not url.startswith((URL, "blob:", "data:", "about:")), elsewhere); page = await ctx.new_page(); await page.add_init_script(TOOLS)
     # 电脑忙的时候，浏览器会误报“预加载的字体没用上”，不算
     page.on("console", lambda m: errors.append(m.text) if m.type in ("error", "warning") and "link preload" not in m.text else None)
@@ -66,7 +66,7 @@ async def new_page(browser, w=390, h=844, now=TODAY, **more):
     return page
 
 
-async def at(page, now): await page.clock.set_fixed_time(now.replace(tzinfo=datetime.timezone(datetime.timedelta(hours=7))))
+async def at(page, now): await page.clock.set_fixed_time(now.replace(tzinfo=datetime.timezone(datetime.timedelta(hours=8))))
 
 
 async def content(browser):
@@ -83,7 +83,7 @@ async def content(browser):
       for (const [kind, all] of [['song', VERSES.map(v => v.song.name)], ['film', VERSES.map(v => v.film.name)]]) {
         all.filter(n => typeof CLIPS[kind][n] !== 'string').forEach(n => out.push(`clips.js 里没有“${n}”，没有官方来源就写空字符串`));
         Object.keys(CLIPS[kind]).filter(n => !all.includes(n)).forEach(n => out.push(`clips.js 里的“${n}”在 data.js 里找不到`));
-        Object.values(CLIPS[kind]).join(' ').split(' ').filter(Boolean).forEach(x => { const m = x.match(/^([ctm]:)?[\\w-]{11}(@(\\d+)-(\\d+))?$/); if (!m) out.push('来源写错了：' + x); else if (m[2] && (m[4] - m[3] < 20 || m[4] - m[3] > 65)) out.push('一段要 20 到 65 秒：' + x); }); }
+        Object.values(CLIPS[kind]).join(' ').split(' ').filter(Boolean).forEach(x => { const m = x.match(/^([ctm]:)?[\\w-]{11}@(\\d+)-(\\d+)$/); if (!m) out.push('来源要写成“编号@起-止”：' + x); else if (m[3] - m[2] < 15 || m[3] - m[2] > 65) out.push('一段要 15 到 65 秒：' + x); }); }
       const t = VERSES.map(v => v.title); if (new Set(t).size !== t.length) out.push('有重复的标题');
       if (STAGES.length !== 6 || STAGES.some(s => s.battles.length !== 5)) out.push('路线要六段，每段五仗');
       return [VERSES.length, out, t.join(''), VERSES.flatMap(v => v.lines).join('') + STAGES.map(s => s.name).join(''), VERSES.map(v => v.old.line + v.old.by).join('')]; }""")
@@ -249,6 +249,7 @@ async def music(browser):
     if SHOTS: await page.locator("#film").scroll_into_view_if_needed(); await page.screenshot(path=SHOTS / "phone-film.png")
     await ask("tubes[3].o.events.onStateChange({ data: 0 })"); await wait(150); a = await ask("now()"), await ask("[tubes[3].gone, !$('filmBox').children.length, tubes[4].id]"); await ask("tubes[4].o.events.onStateChange({ data: 0 })"); await wait(150)
     check("片子放完自己收起，接着放歌，歌放完音乐再接上", a == ("false,false,true,停音乐", [True, True, "Pf3Ecmnonik"]) and await ask("now()") == ON, (a, await ask("now()")))
+    await tap(SONG); await wait(100); await ask("tubes.at(-1).at = 239"); await wait(300); await ask("tubes.at(-1).at = 0.2"); await wait(300); check("短片放完从头再来的，也算放完", await ask(SHUT) and await ask("now()") == ON, await ask("now()"))
     await ask("window.mute = true"); await tap(SONG); await wait(120); a = await text("#song .note"); await tap(SONG); await ask("mute = false"); await tap("#filmHear .listen"); await wait(120); await ask("mute = true; tubes.at(-1).o.events.onStateChange({ data: 0 })"); await wait(200)
     check("浏览器不让自己响：你点的会告诉你再点一下，自己接上来的就算了", "点一下画面里的播放键" in a and await ask("now()") == ON, (a, await ask("now()"))); await ask("mute = false")
     await ask("window.badTubes = ['70NhEBzLKU8', 'GAp2_0JJskk']"); await tap("#filmHear .listen"); await wait(250); a = await ask("tubes.at(-1).id"), await text("#film .note")

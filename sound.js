@@ -144,10 +144,11 @@ window.Sound = function (drum) {
     const lose = text => { me.close(); lost = true; k = 0; say = text; draw(); };
     // 自己放完的：片子后面接歌，歌后面接背景音乐。你已经翻到别处去了，就直接接背景音乐
     const done = () => { const r = box.getBoundingClientRect(), here = r.bottom > 0 && r.top < innerHeight; me.close(true); if (here && next && next.can()) next.start(true); else settle(); };
-    function watch(time, volume, a, b) {
+    function watch(time, volume, a, b, long) {
       let was = time(), at = performance.now(); clearInterval(timer); part = { a, b, time, volume, free: false };
       timer = setInterval(() => {
-        const t = time(), now = performance.now(), hop = t - was, lag = (now - at) / 1000; was = t; at = now;
+        const t = time(), now = performance.now(), hop = t - was, lag = (now - at) / 1000, end = long && was > long() - 2.5; was = t; at = now;
+        if (hop < -2 && end) { done(); return; }                          // YouTube 的竖屏短片放完不停，会从头再来，这时候也算放完
         if (Math.abs(hop) > 2 && Math.abs(hop - lag) > 2 && Math.abs(t - part.a) > 2 && !part.free) { part.free = true; volume(1); draw(); }
         if (!part.b || part.free || t < part.b) return;
         if (t < part.b + FADE) volume(1 - (t - part.b) / FADE); else done();
@@ -191,7 +192,7 @@ window.Sound = function (drum) {
         onStateChange: e => {
           if (now !== turn) return;
           if (e.data === 1) hush(me);
-          if (e.data === 1 && !part) { if (say === TAP) say = ""; watch(() => p.getCurrentTime(), dimmer(() => p.getVolume(), x => p.setVolume(x)), a, b); }      // 片头广告不算“在放”，正片开始才计时
+          if (e.data === 1 && !part) { if (say === TAP) say = ""; watch(() => p.getCurrentTime(), dimmer(() => p.getVolume(), x => p.setVolume(x)), a, b, () => p.getDuration()); }      // 片头广告不算“在放”，正片开始才计时
           if (e.data === 0) done();
         } } });
     }
