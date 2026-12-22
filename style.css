@@ -38,6 +38,9 @@ button { cursor: pointer; }
 #lines p { transform-origin: 0 50%; }
 .playing #lines p { opacity: .2; }
 .playing #lines p.lit { opacity: 1; }
+.days { grid-column: 1 / -1; display: flex; justify-content: space-between; width: 100%; max-width: 22rem; margin: 26px auto 0; }
+.days .plain { min-width: 4.5em; }
+.days .plain:disabled { opacity: .5; text-decoration: none; cursor: default; }
 a { color: inherit; text-underline-offset: .25em; }
 
 /* 今天这一仗 */
@@ -93,8 +96,12 @@ summary { cursor: pointer; font-family: var(--display); font-size: 1.375rem; min
   .hero { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 64px; padding-bottom: 88px; }
   .date { justify-self: end; }
   .drum { grid-column: 1; width: min(100%, 72svh); margin: 28px 0 0; }
-  .verse { grid-column: 2; align-self: center; justify-self: start; }
-  #lines { font-size: clamp(1.75rem, 3.5vw, 3rem); line-height: 1.6; }
+  .drum { grid-row: 2 / span 2; }
+  .verse { grid-column: 2; align-self: end; justify-self: start; }
+  .days { grid-column: 2; align-self: start; justify-content: start; gap: 28px; margin: 34px 0 0; }
+  .days .plain { min-width: 0; }
+  .days #back { min-width: 4em; }
+  #lines { font-size: clamp(1.75rem, 3.3vw, 2.6rem); line-height: 1.6; }
   .battle { padding: 120px 0 96px; clip-path: polygon(0 64px, 100% 0, 100% 100%, 0 100%); }
   .battle .wrap { grid-template-columns: 5fr 7fr; gap: 72px; }
   #route { grid-template-columns: repeat(3, 1fr); }

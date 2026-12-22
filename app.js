@@ -13,14 +13,15 @@
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (_) { return false; } };
 
   // ---- 日期 ----
-  function today() {
-    const q = new URLSearchParams(location.search).get("d");          // ?d=2026-12-25 可以预览某一天
-    if (/^\d{4}-\d{2}-\d{2}$/.test(q || "")) { const [y, m, d] = q.split("-").map(Number); return new Date(y, m - 1, d); }
-    return new Date();
-  }
+  // view 是正在翻看的那一天，空着就是今天。战绩永远记在真实的今天，和 view 无关。
+  let view = null;
+  const q = new URLSearchParams(location.search).get("d");            // ?d=2026-12-25 直接打开某一天，也能预览以后的
+  if (/^\d{4}-\d{2}-\d{2}$/.test(q || "")) { const [y, m, d] = q.split("-").map(Number); view = new Date(y, m - 1, d); }
+  const viewDay = () => view || new Date();
   const iso = d => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
   const dayNo = d => Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 11, 21)) / 864e5);
-  let shown = "", verse;
+  const todayIso = () => iso(new Date());
+  let openedOn = todayIso(), verse;
 
   // ---- 鼓 ----
   const NS = "http://www.w3.org/2000/svg";
@@ -41,13 +42,12 @@
 
   const find = q => "https://www.youtube.com/results?search_query=" + encodeURIComponent(q);
   function renderDay() {
-    const d = today(), n = dayNo(d);
-    shown = iso(d);
+    const d = viewDay(), n = dayNo(d), now = new Date(), isToday = iso(d) === iso(now);
     verse = VERSES[((n % VERSES.length) + VERSES.length) % VERSES.length];
-    $("date").textContent = `${d.getMonth() + 1}月${d.getDate()}日，星期${"日一二三四五六"[d.getDay()]}`;
+    $("date").textContent = `${d.getFullYear() === now.getFullYear() ? "" : d.getFullYear() + "年"}${d.getMonth() + 1}月${d.getDate()}日，星期${"日一二三四五六"[d.getDay()]}`;
     $("title").textContent = verse.title;
     $("title").dataset.len = verse.title.length;
-    $("drum").setAttribute("aria-label", `擂鼓，播放今天的鼓点：${verse.title}`);
+    $("drum").setAttribute("aria-label", `擂鼓，播放这一天的鼓点：${verse.title}`);
     $("lines").replaceChildren(...verse.lines.map(t => { const p = document.createElement("p"); p.textContent = t; return p; }));
     $("songName").textContent = verse.song.name; $("songWhy").textContent = `${verse.song.by}。${verse.song.why}`;
     $("songLink").href = find(`${verse.song.name} ${verse.song.by}`);
@@ -56,6 +56,8 @@
     $("filmName").textContent = `${verse.film.who ? verse.film.who + "，" : ""}《${verse.film.name}》`; $("filmScene").textContent = verse.film.scene;
     $("filmLink").href = find(verse.film.find);
     $("oldLine").textContent = verse.old.line; $("oldBy").textContent = verse.old.by;
+    $("prev").disabled = n <= 0; $("next").disabled = n >= dayNo(now);
+    $("back").disabled = isToday; $("back").textContent = isToday ? "今天" : "回到今天";
   }
 
   // 整张歌单和片单
@@ -83,7 +85,7 @@
   async function play() {
     if (run) { run.stop(); finish(); return; }
     try { await audio(); } catch (_) { $("hint").textContent = "这个浏览器放不了声音"; return; }
-    const wd = today().getDay();
+    const wd = viewDay().getDay();
     run = DrumMusic.schedule(ctx, ctx.currentTime + .12, { bpm: [104, 118, 122, 116, 124, 126, 100][wd], key: [-2, 0, 2, -1, 1, 3, -3][wd] });
     document.body.classList.add("playing");
     $("hint").textContent = "再点一下，停";
@@ -101,6 +103,19 @@
   }
   $("drum").addEventListener("click", play);
 
+  // ---- 看往期：最早到第一天，最晚到今天 ----
+  function go(d) {
+    if (run) { run.stop(); finish(); }
+    view = d && iso(d) !== todayIso() ? d : null;
+    if (location.search) history.replaceState(null, "", location.pathname);
+    renderDay(); $("hint").textContent = "点鼓，开声音";
+    if (document.activeElement === document.body || document.activeElement.disabled) (view ? $("next") : $("prev")).focus({ preventScroll: true });
+  }
+  const step = k => { const d = viewDay(); go(new Date(d.getFullYear(), d.getMonth(), d.getDate() + k)); };
+  $("prev").addEventListener("click", () => step(-1));
+  $("next").addEventListener("click", () => step(1));
+  $("back").addEventListener("click", () => go(null));
+
   // ---- 路线 ----
   const doneSet = () => new Set(state.log.map(x => x.i));
   function nextFrom(i) {
@@ -112,7 +127,7 @@
     const s = Math.floor(state.pos / PER), st = STAGES[s], done = doneSet();
     $("stageName").textContent = `第${NUM[s]}段：${st.name}`;
     $("why").textContent = st.why; $("pass").textContent = st.pass;
-    $("nowLabel").textContent = state.log.some(x => x.d === shown) ? "今天已经赢了一仗，下一仗是" : "今天这一仗";
+    $("nowLabel").textContent = state.log.some(x => x.d === todayIso()) ? "今天已经赢了一仗，下一仗是" : "今天这一仗";
     $("task").textContent = st.battles[state.pos % PER];
     $("win").hidden = $("skip").hidden = false; $("report").hidden = true;
     $("route").replaceChildren(...STAGES.map((x, i) => {
@@ -139,7 +154,7 @@
   $("report").addEventListener("submit", e => {
     e.preventDefault();
     const s = Math.floor(state.pos / PER), text = $("result").value.trim() || STAGES[s].battles[state.pos % PER];
-    state.log.push({ d: shown, i: state.pos, t: text }); state.pos = nextFrom(state.pos);
+    state.log.push({ d: todayIso(), i: state.pos, t: text }); state.pos = nextFrom(state.pos);
     const ok = save(); $("result").value = ""; renderBattle();
     const lit = drawStuds(), stud = studs[lit - 1];
     $("hint").textContent = `第 ${state.log.length} 颗铜钉，钉上了`;
@@ -159,7 +174,7 @@
   // 过了零点再回到页面，换成新的一天
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { if (run) { run.stop(); finish(); } }
-    else if (iso(today()) !== shown) { renderDay(); renderBattle(); $("hint").textContent = "点鼓，开声音"; }
+    else if (todayIso() !== openedOn) { openedOn = todayIso(); go(null); renderBattle(); }
   });
   renderDay(); renderBattle();
 })();

@@ -15,9 +15,9 @@
 </head>
 <body>
 <main>
-  <section class="hero" aria-label="今天的鼓">
+  <section class="hero" aria-label="每天的鼓">
     <h1 class="name">每日一鼓</h1>
-    <p class="date" id="date"></p>
+    <p class="date" id="date" aria-live="polite"></p>
     <button class="drum" id="drum" type="button">
       <svg id="drumSvg" viewBox="0 0 400 400" aria-hidden="true"></svg>
       <span class="drum-title" id="title"></span>
@@ -26,6 +26,11 @@
     <div class="verse">
       <div id="lines"></div>
     </div>
+    <nav class="days" aria-label="看往期">
+      <button class="plain" id="prev" type="button">前一天</button>
+      <button class="plain" id="back" type="button">今天</button>
+      <button class="plain" id="next" type="button">后一天</button>
+    </nav>
   </section>
 
   <section class="battle" aria-labelledby="stageName">
@@ -50,7 +55,7 @@
     </div>
   </section>
 
-  <section class="fuel" aria-label="今天听的、看的、背的">
+  <section class="fuel" aria-label="听的、看的、背的">
     <div class="wrap">
       <div>
         <h2>听一首</h2>
