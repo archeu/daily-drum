@@ -1,0 +1,101 @@
+@font-face { font-family: "DrumDisplay"; src: url("fonts/display.woff2") format("woff2"); font-display: swap; }
+:root {
+  --lacquer: #B3121D; --deep: #6E0710; --hide: #F6DFAE; --brass: #F4B62C; --soot: #2B0A08; --pale: #FFF2D6;
+  --display: "DrumDisplay", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+  --text: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+  color-scheme: only light;
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; background: var(--deep); }
+body { font: 1.0625rem/1.75 var(--text); color: var(--pale); background: var(--lacquer); overflow-x: hidden; }
+h1, h2, h3 { font-family: var(--display); font-weight: 400; line-height: 1.2; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+
+/* 鼓 */
+.hero { display: grid; grid-template-columns: 1fr auto; column-gap: 20px; align-items: baseline;
+  max-width: 1180px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 20px 64px; }
+.name { font-size: 1.5rem; }
+.date { font-size: .9375rem; white-space: nowrap; }
+.drum { grid-column: 1 / -1; justify-self: center; position: relative; container-type: inline-size;
+  width: min(82vw, 52svh, 560px); min-width: 250px; aspect-ratio: 1; margin: 18px 0 26px; padding: 0;
+  border: 0; border-radius: 50%; background: none; color: var(--soot); -webkit-tap-highlight-color: transparent; }
+.drum svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.drum:focus-visible { outline-color: var(--brass); }
+.rim { fill: var(--deep); } .hide { fill: var(--hide); } .ring { fill: none; stroke: #DDBB78; stroke-width: 1.5; }
+.stud { fill: #47040A; transform-box: fill-box; transform-origin: center; }
+.stud.on { fill: var(--brass); }
+.drum-title { position: absolute; inset: 0 0 6% 0; display: grid; place-items: center; font: 400 29cqw/1 var(--display); white-space: nowrap; }
+.drum-title[data-len="1"] { font-size: 40cqw; }
+.drum-title[data-len="3"] { font-size: 22cqw; }
+.drum-title[data-len="4"] { font-size: 17cqw; }
+.drum-hint { position: absolute; left: 0; right: 0; bottom: 21%; font-size: max(13px, 3.6cqw); line-height: 1.3; }
+.verse { grid-column: 1 / -1; justify-self: center; }
+#lines { font: 400 clamp(1.25rem, 7.2vw, 2.25rem)/1.45 var(--display); }
+#lines p { transform-origin: 0 50%; }
+.playing #lines p { opacity: .2; }
+.playing #lines p.lit { opacity: 1; }
+a { color: inherit; text-underline-offset: .25em; }
+
+/* 今天这一仗 */
+.battle { background: var(--brass); color: var(--soot); padding: 84px 0 72px; clip-path: polygon(0 36px, 100% 0, 100% 100%, 0 100%); }
+.battle .wrap { display: grid; gap: 40px; }
+.direction h2 { font-size: 1.75rem; margin-bottom: 10px; }
+.direction p { max-width: 34em; }
+.pass { margin-top: 10px; font-weight: 600; }
+.now h3 { font-size: 1.25rem; }
+.task { font: 400 clamp(1.625rem, 6.6vw, 2.375rem)/1.35 var(--display); margin: 8px 0 22px; max-width: 18em; }
+.act { min-height: 52px; padding: 8px 28px; border: 0; border-radius: 4px; background: var(--soot); color: var(--pale); font-family: var(--display); font-size: 1.375rem; }
+.act:hover { background: var(--lacquer); }
+.plain { min-height: 44px; padding: 6px 0; border: 0; background: none; text-decoration: underline; text-underline-offset: .3em; }
+.now .plain { margin-left: 20px; }
+.now form { display: grid; gap: 10px; justify-items: start; max-width: 34rem; }
+.now label { font-weight: 600; }
+.now input { width: 100%; min-height: 52px; padding: 8px 14px; border: 2px solid var(--soot); border-radius: 4px; background: #FFF6DF; }
+.now input::placeholder { color: #7A5A33; opacity: 1; }
+.status { margin-top: 14px; min-height: 1.75em; font-weight: 600; }
+
+/* 听的、看的、背的 */
+.fuel { padding: 64px 0 60px; }
+.fuel .wrap { display: grid; gap: 44px; }
+.fuel h2 { font-size: 1.25rem; color: var(--brass); }
+.big { font: 400 1.75rem/1.35 var(--display); margin: 4px 0 8px; }
+.fuel a { display: inline-block; padding: 9px 0; }
+.fuel .all { margin-top: 0; }
+#all { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0 32px; }
+#all li { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+/* 路线 */
+.route { background: var(--deep); padding: 64px 0 max(72px, env(safe-area-inset-bottom)); }
+.route h2 { font-size: 1.75rem; margin-bottom: 26px; }
+#route { list-style: none; padding: 0; display: grid; gap: 0 40px; }
+#route li { padding: 18px 0 14px; border-top: 2px solid #A33A40; }
+#route li.current { border-top-color: var(--brass); }
+#route h3 { font-size: 1.625rem; }
+.current h3, .here { color: var(--brass); }
+.here { min-height: 44px; padding: 6px 0; }
+.count { font-size: .9375rem; }
+details { margin-top: 44px; }
+summary { cursor: pointer; font-family: var(--display); font-size: 1.375rem; min-height: 44px; }
+#log { list-style: none; padding: 0; margin: 8px 0 12px; max-width: 40em; }
+#log li { padding: 8px 0; overflow-wrap: anywhere; }
+#log time { margin-right: 1em; font-variant-numeric: tabular-nums; color: var(--brass); }
+.small { font-size: .9375rem; max-width: 40em; }
+
+@media (min-width: 640px) { #route { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 900px) {
+  .hero { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 64px; padding-bottom: 88px; }
+  .date { justify-self: end; }
+  .drum { grid-column: 1; width: min(100%, 72svh); margin: 28px 0 0; }
+  .verse { grid-column: 2; align-self: center; justify-self: start; }
+  #lines { font-size: clamp(1.75rem, 3.5vw, 3rem); line-height: 1.6; }
+  .battle { padding: 120px 0 96px; clip-path: polygon(0 64px, 100% 0, 100% 100%, 0 100%); }
+  .battle .wrap { grid-template-columns: 5fr 7fr; gap: 72px; }
+  #route { grid-template-columns: repeat(3, 1fr); }
+  .fuel .wrap { grid-template-columns: repeat(3, 1fr); gap: 56px; }
+  .fuel .all { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }

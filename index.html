@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>每日一鼓</title>
+<meta name="description" content="每天一段鼓点，一仗要打。">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#B3121D">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preload" href="fonts/display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section class="hero" aria-label="今天的鼓">
+    <h1 class="name">每日一鼓</h1>
+    <p class="date" id="date"></p>
+    <button class="drum" id="drum" type="button">
+      <svg id="drumSvg" viewBox="0 0 400 400" aria-hidden="true"></svg>
+      <span class="drum-title" id="title"></span>
+      <span class="drum-hint" id="hint">点鼓，开声音</span>
+    </button>
+    <div class="verse">
+      <div id="lines"></div>
+    </div>
+  </section>
+
+  <section class="battle" aria-labelledby="stageName">
+    <div class="wrap">
+      <div class="direction">
+        <h2 id="stageName"></h2>
+        <p id="why"></p>
+        <p class="pass">打到这里算过关：<span id="pass"></span></p>
+      </div>
+      <div class="now">
+        <h3 id="nowLabel">这一仗</h3>
+        <p class="task" id="task"></p>
+        <button class="act" id="win" type="button">打完了</button>
+        <button class="plain" id="skip" type="button">先换一仗</button>
+        <form id="report" hidden>
+          <label for="result">战果写一句</label>
+          <input id="result" type="text" maxlength="120" autocomplete="off" placeholder="比如：问了 3 个人，1 个回了">
+          <button class="act" type="submit">钉上铜钉</button>
+        </form>
+        <p class="status" id="status" role="status"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="fuel" aria-label="今天听的、看的、背的">
+    <div class="wrap">
+      <div>
+        <h2>听一首</h2>
+        <p class="big" id="songName"></p>
+        <p id="songWhy"></p>
+        <a id="songLink" target="_blank" rel="noopener">去听这首歌</a>
+      </div>
+      <div>
+        <h2>看一段</h2>
+        <p class="big" id="filmName"></p>
+        <p id="filmScene"></p>
+        <a id="filmLink" target="_blank" rel="noopener">去看这一段</a>
+      </div>
+      <div>
+        <h2>背一句</h2>
+        <p class="big" id="oldLine"></p>
+        <p id="oldBy"></p>
+      </div>
+      <details class="all">
+        <summary>整张歌单和片单</summary>
+        <ul id="all"></ul>
+      </details>
+    </div>
+  </section>
+
+  <section class="route" aria-labelledby="routeName">
+    <div class="wrap">
+      <h2 id="routeName">从没头绪，到认准一件事</h2>
+      <ol id="route"></ol>
+      <details id="logBox">
+        <summary id="logSummary"></summary>
+        <ul id="log"></ul>
+        <button class="plain" id="copy" type="button">复制全部战绩</button>
+        <p class="small">战绩只存在这台设备的浏览器里，不会上传。清掉浏览器数据就没了，想留就复制一份。</p>
+      </details>
+    </div>
+  </section>
+</main>
+<script src="data.js"></script>
+<script src="music.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
