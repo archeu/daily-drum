@@ -86,6 +86,10 @@ async def content(browser):
         Object.values(CLIPS[kind]).join(' ').split(' ').filter(Boolean).forEach(x => { const m = x.match(/^([ctm]:)?[\\w-]{11}@(\\d+)-(\\d+)$/); if (!m) out.push('来源要写成“编号@起-止”：' + x); else if (m[3] - m[2] < 15 || m[3] - m[2] > 65) out.push('一段要 15 到 65 秒：' + x); }); }
       const t = VERSES.map(v => v.title); if (new Set(t).size !== t.length) out.push('有重复的标题');
       if (STAGES.length !== 6 || STAGES.some(s => s.battles.length !== 5)) out.push('路线要六段，每段五仗');
+      const team = STAGES.flatMap(s => s.cheer.map(x => x.split(' ').map(n => t.indexOf(n)))), far = (a, b) => { const k = Math.abs(a - b); return Math.min(k, t.length - k) > 6; };
+      if (team.length !== 30 || team.flat().includes(-1)) out.push('cheer 要给每一仗配上，写的标题要在 VERSES 里有');
+      team.forEach((a, i) => { if (a.some(x => team[(i + 1) % team.length].includes(x))) out.push(`第 ${i + 1} 仗和下一仗配了同一份，换仗会看不出变化`);
+        if (t.some((_, d) => !a.some(x => far(x, d)))) out.push(`第 ${i + 1} 仗配的几份挨得太近，有的日子挑不出离得远的`); });
       return [VERSES.length, out, t.join(''), VERSES.flatMap(v => v.lines).join('') + STAGES.map(s => s.name).join(''), VERSES.map(v => v.old.line + v.old.by).join('')]; }""")
     check(f"内容 {r[0]} 份，字段齐全，每部片每首歌都登记过来源", not r[1], r[1])
     credits = (ROOT / "bgm" / "CREDITS.md").read_text(encoding="utf-8"); bgm = await page.evaluate("BGM")
@@ -178,7 +182,7 @@ async def month(browser, w, h):
     if SHOTS and w in (390, 1360): await page.screenshot(path=SHOTS / f"month-{w}.png")
     await page.click("#older"); expect("翻到第一个月", await look(), month="202612月", days=every(2026, 12, 21, 31), older=False)
     await page.click('button.day[data-d="2026-12-25"]'); expect("选一天就收起", await look(), open=False, top=shut["top"], month="202612月", days=every(2026, 12, 21, 27), title="开路", focus="2026-12-25")
-    await page.click("#month"); await page.focus('button.day[data-d="2026-12-25"]'); await page.keyboard.press("ArrowDown"); await page.wait_for_timeout(150); expect("方向键往下一行，跨到下个月", await look(), focus="2027-01-01", month="1月")
+    await page.click("#month"); await page.focus('button.day[data-d="2026-12-25"]'); await page.keyboard.press("ArrowDown"); await page.wait_for_function("$('month').innerText.trim() === '1月'"); expect("方向键往下一行，跨到下个月", await look(), focus="2027-01-01", month="1月")
     await page.keyboard.press("Escape"); expect("按 Esc 收起", await look(), open=False, top=shut["top"], days=every(2026, 12, 21, 27), focus="month")
     await page.click("#newer"); await page.click("#newer"); await page.click("#month"); expect("展开时停在正显示的那一周所在的月", await look(), open=True, month="1月"); await page.click("#month")
     check(f"{w}×{h}：展开整月、翻月、选日子、收起，鼓都没被挡住", not out, out); await page.context.close()
@@ -186,14 +190,20 @@ async def month(browser, w, h):
 
 async def battles(browser):
     page = await new_page(browser); await page.goto(URL); studs = page.locator(".stud.on"); text = page.inner_text; shown = lambda s: page.locator(s).is_visible()
-    await page.click("text=从这一段打起 >> nth=0"); check("换到第二段", (await page.inner_text("#stageName")).startswith("第二段"))
+    # 来助阵的电影、歌、古诗文出自哪一份；三样对不上同一份，就是空
+    who = lambda: page.evaluate("(VERSES.find(v => $('quote').textContent === v.film.quote && $('songName').textContent === v.song.name && $('oldBy').textContent === v.old.by) || {}).title"); a = await who()
+    await page.click("text=从这一段打起 >> nth=0"); check("换到第二段，来助阵的跟着换", (await page.inner_text("#stageName")).startswith("第二段") and (a, await who()) == ("顶风", "长记性"), (a, await who()))
     await page.click("#win"); await page.fill("#result", "<b>问了</b> 1 个人"); await page.press("#result", "Enter"); await page.reload()
     check("赢一仗，刷新后还在，尖括号当文字显示", await studs.count() == 1 and "<b>问了</b> 1 个人" in await page.evaluate("document.querySelector('#log li').textContent"))
     check("一天一仗：赢了就收工，下一仗标成明天的", await text("#nowLabel") == "今天赢了，明天打这一仗" and not await shown("#win") and not await shown("#skip") and await shown("#more"), await text("#nowLabel"))
     if SHOTS: await page.screenshot(path=SHOTS / "phone-won.png", full_page=True)
-    await page.click("#more"); check("还有劲，点一下能接着打", await text("#nowLabel") == "今天再打一仗" and await shown("#win") and not await shown("#more"), await text("#nowLabel"))
-    task = await text("#task"); await page.click("#skip"); check("先换一仗", await text("#task") != task)
-    await at(page, TODAY + datetime.timedelta(1)); await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); check("第二天又是今天这一仗", await text("#nowLabel") == "今天这一仗" and await shown("#win"), await text("#nowLabel"))
+    a = await who(); await page.click("text=从这一段打起 >> nth=0"); b = await who(); await page.click("text=从这一段打起 >> nth=0"); check("赢了以后，今天来助阵的留着不动，给明天挑仗也不动", (a, b, await who()) == ("长记性",) * 3, (a, b, await who()))
+    await page.click("#more"); check("还有劲，点一下能接着打，来助阵的换一拨", await text("#nowLabel") == "今天再打一仗" and await shown("#win") and not await shown("#more") and await who() == "种地", (await text("#nowLabel"), await who()))
+    task = await text("#task"); await page.click("#skip"); a = await who(); await page.reload(); await page.click("#more"); b = await who()
+    check("先换一仗，来助阵的跟着换，离今天太近的不挑；刷新后还是它，鼓面还是今天的", await text("#task") != task and (a, b) == ("上路", "上路") and await text("#title") == "顶风", (a, b, await text("#title")))
+    await at(page, TODAY + datetime.timedelta(1)); await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); check("第二天又是今天这一仗，来助阵的是当天那一份", await text("#nowLabel") == "今天这一仗" and await shown("#win") and await who() == "点火", (await text("#nowLabel"), await who()))
+    await page.click('button.day[data-d="2026-12-30"]'); a = await who(), await text("#cheerName"); await page.click("#skip"); b = await who(), await text("#cheerName"), await text("#title")
+    check("翻回那一天，助阵的还是换过的；这时候再换一仗，先回到今天", a == ("上路", "这一天来助阵的") and b == ("逆流", "今天来助阵的", "点火"), (a, b))
     full = {"pos": 29, "log": [{"d": "2026-12-20", "i": i, "t": "x"} for i in range(29)]}
     await page.evaluate("([k, v]) => localStorage.setItem(k, v)", [KEY, json.dumps(full)]); await page.reload()
     await page.click("#win"); await page.press("#result", "Enter"); check("打完三十仗，三十颗钉全亮", await studs.count() == 30, await studs.count())
@@ -242,7 +252,7 @@ async def music(browser):
     check("放歌时音乐让开，直接从副歌放起，播放器够大，用不留记录的网址", a[:3] == ("false,false,true,停音乐", "收起", ["Pf3Ecmnonik", "https://www.youtube-nocookie.com", True]) and a[3] >= 200 and a[4] == "放到 1:31 自己停。想往下听，拖一下进度条。", a)
     await ask("tubes[0].at = 90"); await wait(400); await ask("tubes[0].at = 91.2"); await wait(400); a = await ask("[tubes[0].gone, tubes[0].quiet]"); await ask("tubes[0].at = 200"); await wait(400)
     check("拖过进度条，就不再到点自己停，声音也不会变小", a == [False, 80] and not await ask("tubes[0].gone") and not await shown("#song .note"), a)
-    await ask("tubes[0].at = 30.5"); await wait(200); await tap("#songHear >> text=以后从这里放"); a = await text("#song .note"); await tap(SONG); await wait(100); b = await shown("#songHear >> text=改回原来的起点")
+    await ask("tubes[0].at = 30.1"); await wait(200); await tap("#songHear >> text=以后从这里放"); a = await text("#song .note"); await tap(SONG); await wait(100); b = await shown("#songHear >> text=改回原来的起点")
     await ask("CLIPS.song['爱拼才会赢'] = 'Pf3Ecmnonik@50-52'"); await tap('button.day[data-d="2026-12-21"]'); await tap('button.day[data-d="2026-12-22"]'); await tap(SONG); await wait(300); c = await ask("tubes[1].o.playerVars.start"), await ask("now()")
     await until(SHUT); check("能把起点改到自己想要的地方，长短不变；到点声音收小，自己停，音乐接着放", a == "记住了，以后从 0:30 放起。" and b and c == (30, "false,false,true,停音乐") and await ask("tubes[1].quiet") < 60 and await ask("now()") == ON, (a, b, c, await ask("tubes[1].quiet")))
     await tap("#songHear >> text=改回原来的起点"); await tap(SONG); await wait(100); check("起点能改回来", await ask("tubes[2].o.playerVars.start") == 50 and not await shown("#songHear >> text=改回原来的起点"))
@@ -262,6 +272,7 @@ async def music(browser):
     await tap("#filmHear .listen"); await ask("badTubes.push('fDUFP7EeXLE')"); await tap("#filmHear .listen"); await wait(250); a = await text("#film .note"), await ask("now()")
     check("全都放不了，会告诉你怎么办，音乐接着放", "多半是地区限制" in a[0] and a[1] == ON and await shown("#filmHear a"), a)
     await tap("#songHear .listen"); await wait(100); await tap('button.day[data-d="2026-12-21"]'); await wait(100); check("换一天，正在放的歌会停，音乐不断", await ask("now()") == ON and await ask("tubes.at(-1).gone"), await ask("now()"))
+    await tap("#songHear .listen"); await wait(100); await tap("#skip"); await wait(100); check("换一仗，正在放的歌会停，音乐不断", await ask("now()") == ON and await ask("tubes.at(-1).gone"), await ask("now()"))
     await tap("#tuneNext"); await wait(150); a = await ask("tune()"); await ask("bgm.dispatchEvent(new Event('ended'))"); await wait(150); a = a, await ask("tune()"), await text("#tuneName")
     check("换一首；一首放完接下一首；署名跟着换", a[:2] == ("patagonia.mp3", "song-of-the-forge.mp3") and a[2].startswith("Song Of The Forge，Scott Buckley 作曲。按 CC BY 4.0"), a)
     await ask("bgm.pause()"); await wait(60); check("耳机或锁屏上按了暂停，按钮跟着变", await ask("now()") == OFF, await ask("now()"))
