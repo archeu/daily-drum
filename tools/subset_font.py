@@ -30,7 +30,7 @@ for out, src, text in [("title", "zhimangxing/ZhiMangXing-Regular.ttf", titles),
     ttf = CACHE / src.split("/")[1]
     if not ttf.exists():
         CACHE.mkdir(parents=True, exist_ok=True); urllib.request.urlretrieve(BASE + src, ttf)
-    font = TTFont(ttf); chars = {c for c in text if ord(c) > 0x7F}
+    font = TTFont(ttf, recalcTimestamp=False); chars = {c for c in text if ord(c) > 0x7F}
     lack = sorted(c for c in chars if ord(c) not in font.getBestCmap())
     opt = subset.Options(); opt.flavor = "woff2"; opt.layout_features = ["vert", "vrt2"]; opt.hinting = False
     s = subset.Subsetter(opt); s.populate(unicodes=[ord(c) for c in chars] + [0x20]); s.subset(font)
