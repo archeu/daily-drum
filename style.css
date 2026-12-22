@@ -23,9 +23,8 @@ h1, h2, h3 { font-family: var(--chant); font-weight: 400; line-height: 1.25; }
 .phrase { display: inline-block; word-break: keep-all; overflow-wrap: anywhere; }
 
 /* 名字和日子：平时一周，点月份展开成整月。实心是正在看的，圈是今天，铜钉是打赢过 */
-.top { display: grid; grid-template-columns: 1fr auto auto; align-items: center; column-gap: 20px; max-width: 1180px; margin: 0 auto; padding: max(10px, env(safe-area-inset-top)) 20px 0; }
+.top { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 20px; max-width: 1180px; margin: 0 auto; padding: max(10px, env(safe-area-inset-top)) 20px 0; }
 h1 { font-size: 1.75rem; line-height: 44px; }
-#music { grid-column: 3; }
 .days { grid-column: 1 / -1; display: flex; align-items: flex-start; min-width: 0; font-size: .875rem; line-height: 20px; font-variant-numeric: tabular-nums; }
 .strip { flex: 1; min-width: 0; display: flex; align-items: flex-start; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
 .strip::-webkit-scrollbar { display: none; }
@@ -51,8 +50,8 @@ span.day { opacity: .6; }
 .flip:disabled { opacity: .35; cursor: default; }
 
 /* 鼓 */
-.hero { position: relative; z-index: 1; overflow-x: clip; display: grid; justify-items: center; max-width: 1560px; margin: 0 auto; padding: 10px 20px 0; }
-.drum { position: relative; container-type: inline-size; width: min(86vw, 50svh, 560px); min-width: 250px; aspect-ratio: 400 / 424; padding: 0; border: 0; background: none; color: var(--ink); }
+.hero { --fs: min(2.25rem, 4.4svh, calc((100vw - 40px) / var(--line))); position: relative; z-index: 1; overflow-x: clip; display: grid; justify-items: center; max-width: 1560px; margin: 0 auto; padding: 10px 20px 0; }
+.drum { position: relative; container-type: inline-size; width: clamp(196px, min(86vw, 47svh, (100svh - 222px - 5.8 * var(--fs)) * .943), 560px); aspect-ratio: 400 / 424; padding: 0; border: 0; background: none; color: var(--ink); }
 .drum:focus-visible { outline-color: var(--pale); border-radius: 50%; }
 .drum svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .barrel { fill: var(--pit); } .rim { fill: #7E1015; } .lip { fill: #4B070A; } .skin { fill: url(#skin); } .ring { fill: none; stroke: #C99F5C; stroke-width: 1; opacity: .7; }
@@ -68,8 +67,8 @@ span.day { opacity: .6; }
 .playing .sticks { opacity: 1; }
 .wood { fill: #8A4A1E; } .tip { fill: var(--lacquer); }
 
-/* 四句词：窄屏排在鼓下面，宽屏分在鼓两边；字号按当天最长的一句算 */
-.lines { margin: 20px 0 30px; text-align: center; white-space: nowrap; font: 400 min(2.25rem, calc((100vw - 40px) / var(--line)))/1.45 var(--chant); }
+/* 四句词：窄屏排在鼓下面，宽屏分在鼓两边；字号按当天最长的一句算，屏幕矮就跟着小一点 */
+.lines { margin: 20px 0 30px; text-align: center; white-space: nowrap; font: 400 var(--fs)/1.45 var(--chant); }
 .stop { font-style: normal; }
 .lines span:last-child > .stop { display: none; }
 .playing .lines p { opacity: .3; }
@@ -94,51 +93,43 @@ input::placeholder { color: #7A5A33; opacity: 1; }
 .stage { max-width: 40em; margin-top: 8px; }
 .stage-name { font-weight: 700; }
 
-/* 来助阵的：电影是字幕卡，歌是唱片，诗是挂轴 */
-.cheer { padding: 60px 0 56px; }
+/* 来助阵的：电影是台词拼图，歌是带封套的唱片，诗是挂轴 */
+.cheer { padding: 60px 0 64px; }
 .cheer h2, .route h2 { font-size: clamp(1.75rem, 7vw, 2.25rem); text-wrap: balance; }
 .cheer h2 { margin-bottom: 22px; }
 .big { font-size: 1.375rem; font-weight: 700; line-height: 1.4; }
-.screen { container-type: inline-size; margin-bottom: 16px; background: var(--ink); text-align: center; }
-.screen blockquote { min-height: 230px; display: grid; align-content: center; gap: 10px; padding: 30px 20px; }
-#quote:lang(ja) { word-break: auto-phrase; }
-#quote { color: #fff; font-size: clamp(1.5rem, 5.8vw, 2.375rem); font-weight: 700; line-height: 1.38; text-wrap: balance; }
-#quote.short { font-size: clamp(1.5rem, calc(96cqw / var(--n)), 3.25rem); }
-#quote.long { font-size: clamp(1.25rem, 4.8vw, 1.75rem); line-height: 1.5; }
-#quoteZh { color: #FFDC7C; font-size: 1.125rem; }
-/* 放的时候，画面在上，台词缩到下面当字幕 */
-.on .screen blockquote { min-height: 0; aspect-ratio: auto; gap: 4px; padding: 14px 20px 18px; }
-.on #quote { font-size: clamp(1.125rem, 4.6vw, 1.5rem); }
-.player { width: 100%; aspect-ratio: 16 / 9; min-height: 200px; background: #000; }
-.player iframe, .player video { display: block; width: 100%; height: 100%; border: 0; }
-.player.sound { aspect-ratio: auto; min-height: 0; background: none; }
-.player audio { display: block; width: 100%; }
-.song { display: grid; grid-template-columns: 104px 1fr; gap: 0 20px; align-items: center; margin-top: 44px; }
-.record { width: 100%; }
-.song.on .record { animation: spin 3s linear infinite; }
-@keyframes spin { to { transform: rotate(1turn); } }
-.under { grid-column: 1 / -1; margin-top: 4px; }
-.under .player { max-width: 560px; margin: 12px 0 4px; }
-.tune { margin-top: 44px; }
-#tuneName a { display: inline; padding: 0; }
-.hear { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; margin-top: 10px; }
-.listen { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 22px 8px 20px; border: 0; border-radius: 24px; background: var(--hide); color: var(--ink); font-weight: 700; }
-.listen::before { content: ""; border: solid transparent; border-width: 7px 0 7px 11px; border-left-color: currentColor; }
-.listen.on::before { width: 11px; height: 11px; border: 0; background: currentColor; }
-.note { max-width: 40em; text-wrap: pretty; margin-top: 6px; font-size: .9375rem; overflow-wrap: anywhere; }
-.note:empty { display: none; }
+/* 台词拼图：第一条是整幅剧照，后面几条只露画面最底下那一截，字幕一条一条往下叠。
+   裁法由 app.js 算好：--z 放大几倍，--x、--y 往左、往下挪多少，都按这一块的宽来算 */
+.shots { container-type: inline-size; display: grid; gap: 3px; margin: 0 -20px 18px; background: var(--ink); text-align: center; }
+.shot { position: relative; isolation: isolate; overflow: hidden; display: grid; align-content: end; gap: 1px; padding: 9px 18px 11px; }
+.shot:first-child { aspect-ratio: 16 / 9; }
+.shot::before, .cover::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--pic) no-repeat left calc(100cqw * var(--x)) bottom calc(100cqw * var(--y)) / calc(100cqw * var(--z)) auto; opacity: 0; transition: opacity .35s; }
+.shot::after { content: ""; position: absolute; inset: 0; z-index: -1; background: rgba(28, 16, 13, .4); }
+.shot:first-child::after { background: linear-gradient(to top, rgba(28, 16, 13, .8), rgba(28, 16, 13, 0) 50%); }
+.seen .shot::before, .cover.seen::before { opacity: 1; }
+.bare .shot { padding-block: 12px; }
+.bare .shot:first-child { aspect-ratio: auto; padding-top: 48px; }
+.bare .shot:last-child { padding-bottom: 48px; }
+.say, .zh { text-shadow: 0 0 2px #000, 0 1px 3px #000, 0 0 12px rgba(0, 0, 0, .6); text-wrap: balance; }
+.say { color: #fff; font-size: clamp(1.125rem, calc((100cqw - 40px) / var(--n)), var(--most)); font-weight: 700; line-height: 1.32; }
+.zh { color: #FFDC7C; font-size: 1.0625rem; font-weight: 600; line-height: 1.42; }
+.song { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 20px; align-items: center; margin-top: 48px; }
+.song > :last-child { grid-column: 1 / -1; }
+.song .big { overflow-wrap: break-word; }
+.sleeve { --w: clamp(96px, 34.9vw, 136px); position: relative; width: var(--w); margin-right: calc(var(--w) * .34); }
+.record { position: absolute; top: 3%; left: 37%; width: 94%; }
+.sleeve:has(.bare) .record { left: 21%; }
+.cover.bare { visibility: hidden; }
+.cover { position: relative; isolation: isolate; container-type: inline-size; display: block; aspect-ratio: 1; overflow: hidden; background: var(--dark); box-shadow: 2px 0 6px rgba(28, 16, 13, .45); }
 .scroll { margin: 48px auto 0; width: max-content; max-width: 100%; padding: 30px 26px; background: var(--hide); color: var(--ink); font-family: var(--chant); writing-mode: vertical-rl; }
 .scroll blockquote { font-size: min(2.125rem, calc((100vw - 134px) / 1.55 / var(--cols))); line-height: 1.55; }
 .scroll blockquote span { display: block; }
 .scroll figcaption { margin-right: 14px; text-align: end; font-size: 1.1875rem; line-height: 1.3; }
 details { margin-top: 44px; }
-.all .note { margin-bottom: 12px; }
 summary { cursor: pointer; min-height: 44px; font-weight: 600; }
-#all { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 0 40px; }
-#all li { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 
 /* 路线：把一圈铜钉拉直，五颗一段 */
-.route { background: var(--dark); padding: 56px 0 max(64px, env(safe-area-inset-bottom)); }
+.route { background: var(--dark); padding: 56px 0 calc(76px + env(safe-area-inset-bottom)); }
 .route h2 { margin-bottom: 8px; }
 .rule { margin-bottom: 26px; text-wrap: balance; }
 #route { list-style: none; padding: 0; display: grid; gap: 24px 40px; }
@@ -156,16 +147,39 @@ summary { cursor: pointer; min-height: 44px; font-weight: 600; }
 #log li { padding: 8px 0; overflow-wrap: anywhere; }
 #log time { margin-right: 1em; color: var(--brass); font-variant-numeric: tabular-nums; }
 .small { font-size: .9375rem; max-width: 40em; }
+.small a { display: inline; padding: 0; }
+.tune { margin-top: 40px; }
+.tune .text { margin-right: 22px; }
+
+/* 右下角的唱片：放着就转，芯子是这首歌的封面；停了露出播放键。歌名从唱片底下抽出来，过几秒收回去。不用黄铜，黄铜只留给“赢了” */
+.player { --disc: 50px; position: fixed; z-index: 3; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); }
+.disc { position: relative; display: block; width: var(--disc); height: var(--disc); padding: 0; border: 0; border-radius: 50%; box-shadow: 0 0 0 2px var(--hide), 0 3px 10px rgba(28, 16, 13, .55); }
+.disc span, .disc svg { display: block; width: 100%; height: 100%; }
+.disc text { font: 400 38px var(--title); fill: var(--ink); }
+.disc img { position: absolute; left: 19%; top: 19%; width: 62%; height: 62%; border-radius: 50%; object-fit: cover; }
+.disc::after { content: ""; position: absolute; inset: 0; margin: auto; width: 26%; height: 32%; background: var(--ink); clip-path: polygon(0 0, 100% 50%, 0 100%); translate: 6% 0; }
+.disc:not(.on) text, .disc:not(.on) img, .disc.on::after { display: none; }
+.disc.on span { animation: spin 6s linear infinite; }
+.disc:focus-visible { outline-color: var(--pale); }
+.now { position: absolute; right: calc(var(--disc) / 2); top: 0; height: 100%; max-width: calc(100vw - 20px - var(--disc) / 2); display: flex; align-items: center; gap: 14px; padding: 0 calc(var(--disc) / 2 + 12px) 0 18px; border-radius: 99px 0 0 99px; background: var(--ink); white-space: nowrap; font-size: .9375rem; line-height: 1.35; opacity: 0; visibility: hidden; transform: translateX(16px); transition: opacity .25s, transform .25s, visibility .25s; }
+.now p { min-width: 0; }
+.now b, .now p span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.now p span { font-size: .8125rem; }
+.now button { flex: none; min-height: 44px; padding: 0 2px; border: 0; background: none; text-decoration: underline; text-underline-offset: .3em; }
+.player.open .now, .player:has(:focus-visible) .now { opacity: 1; visibility: visible; transform: none; }
+@media (hover: hover) { .player:hover .now { opacity: 1; visibility: visible; transform: none; } }
+@keyframes spin { to { transform: rotate(1turn); } }
 
 @media (min-width: 640px) {
   #route { grid-template-columns: 1fr 1fr; }
-  .screen blockquote { min-height: 300px; padding: 36px 32px; }
+  .shots { margin-inline: 0; }
 }
 @media (min-width: 760px) {
-  .top { grid-template-columns: 1fr auto auto 460px; align-items: start; padding-top: 16px; }
-  .days { grid-column: 4; }
+  .top { grid-template-columns: 1fr auto 460px; align-items: start; padding-top: 16px; }
+  .days { grid-column: 3; }
   h1 { font-size: 2.125rem; margin-top: 11px; }
-  #back, #music { margin-top: 15px; }
+  #back { margin-top: 15px; }
+  .player { --disc: 66px; right: 24px; bottom: 24px; }
 }
 @media (min-width: 1000px) {
   .hero { grid-template: 1fr 1fr / minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 48px; padding-top: 0; }
@@ -180,14 +194,17 @@ summary { cursor: pointer; min-height: 44px; font-weight: 600; }
   .lines p:nth-child(even) { grid-row: 2; align-self: start; margin-top: 20px; }
   .battle { margin-top: -56px; padding-top: 92px; border-radius: 50% 50% 0 0 / 90px 90px 0 0; }
   .cheer .wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 64px; }
-  .cheer h2, .cheer .all { grid-column: 1 / -1; }
-  .screen blockquote { aspect-ratio: 2.39; min-height: auto; }
-  .song, .tune { grid-column: 1; }
-  .under { grid-column: 2; margin-top: 0; }
-  .scroll { grid-area: 2 / 2 / 4 / 3; margin: 0; min-width: 230px; padding: 44px 36px; }
-  .scroll blockquote { font-size: 2.5rem; }
+  .cheer h2 { grid-column: 1 / -1; }
+  .shot { padding: 12px 24px 14px; }
+  .zh { font-size: 1.1875rem; }
+  .cheer .wrap { grid-template-rows: auto auto 1fr; row-gap: 40px; }
+  .cheer h2 { margin-bottom: -16px; }
+  .film { grid-area: 2 / 1 / 4 / 2; }
+  .scroll { grid-area: 2 / 2; justify-self: start; margin: 0; min-width: 236px; padding: 40px 34px; }
+  .scroll blockquote { font-size: 2.375rem; }
+  .song { grid-area: 3 / 2; align-self: start; grid-template-columns: auto; width: 0; min-width: 100%; margin: 0; }
   #route { grid-template-columns: repeat(6, 1fr); gap: 24px; }
   #route li { display: block; }
   .five { height: 44px; align-items: center; }
 }
-@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } .song.on .record { animation: none; } }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } .disc.on span { animation: none; } .now { transition: none; } }

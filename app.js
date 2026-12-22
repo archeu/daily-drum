@@ -86,7 +86,7 @@
     $("hint").textContent = view ? "点鼓，听这一天" : "点鼓，开声音";
     $("drum").setAttribute("aria-label", `擂鼓，播放这一天的鼓点：${verse.title}`);
     const split = verse.lines.map(rows), longest = a => Math.max(...a.map(x => bare(x).length));
-    $("lines").style.setProperty("--line", longest(verse.lines)); $("lines").style.setProperty("--row", longest(split.flat()));
+    const box = $("lines").parentElement.style; box.setProperty("--line", longest(verse.lines)); box.setProperty("--row", longest(split.flat()));
     $("lines").replaceChildren(...split.map(r => { const p = make("p");
       p.append(...r.map(x => { const s = make("span", "", bare(x)); if (x !== bare(x)) s.append(make("i", "stop", x.slice(bare(x).length))); return s; })); return p; }));
     $("back").hidden = !view;
@@ -97,17 +97,32 @@
   const HELP = "daily-drum.help"; let help = {};                        // { 日期: [给第几仗助阵, 用的第几份] }
   try { help = JSON.parse(localStorage.getItem(HELP)) || {}; } catch (_) {}
   const cheerOf = d => VERSES[(help[iso(d)] || [])[1]] || verseOf(d);
+  // 画面用官方视频自带的几张图，直接从 YouTube 的图片地址取。写法是“编号/第几张 左 上 宽”：0 是封面，1 2 3 是片子走到四分之一、一半、四分之三，
+  // 前面带 hq 的只有小图，上下有黑边；左、上、宽是取画面的哪一块，都是百分数。tall 是框的高占宽的几成。取不到就不放图，字照样在
+  function paint(e, pic, tall) {
+    const m = (pic || "").match(/^([\w-]{11})\/(hq)?(\d) (\d+) (\d+) (\d+)$/), img = new Image(), bare = () => { if (e.pic === pic) e.classList.add("bare"); };
+    e.pic = pic; e.classList.remove("seen", "bare"); if (!m) { bare(); return; }
+    const [, id, hq, n, x, y, w] = m, url = `https://i.ytimg.com/vi/${id}/${hq || "maxres"}${+n || "default"}.jpg`, low = +y + w * tall * 16 / 9, under = hq ? 12.5 + .75 * (100 - low) : 100 - low;
+    e.style.setProperty("--z", 100 / w); e.style.setProperty("--x", -x / w); e.style.setProperty("--y", -under * (hq ? .75 : .5625) / w);
+    img.onerror = bare; img.onload = () => { if (img.naturalWidth < 300) bare(); else if (e.pic === pic) { e.style.setProperty("--pic", `url("${url}")`); e.classList.add("seen"); } };      // 没有这张图时，YouTube 会给一张 120 宽的灰图
+    img.src = url;
+  }
+  const watch = clip => { const [id, t] = clip.split("@"); return `https://www.youtube.com/watch?v=${id}${+t ? `&t=${t}s` : ""}`; };
+  const search = q => "https://www.youtube.com/results?search_query=" + encodeURIComponent(q);
   function renderCheer() {
-    const d = viewDay(), set = cheerOf(d), { song, film, old } = set;
+    const d = viewDay(), { song, film, old } = cheerOf(d);
     $("cheerName").textContent = view ? "这一天来助阵的" : "今天来助阵的";
-    $("songName").textContent = song.name; $("songName").lang = /[\u3040-\u30ff]/.test(song.name) ? "ja" : /[\u4e00-\u9fff]/.test(song.name) ? "zh-CN" : "en";
-    $("songWhy").textContent = `${song.by}。${song.why}`;
-    const zh = film.lang === "zh", size = film.quote.length * (film.lang === "en" ? .55 : 1);
-    if (zh) soft("quote", film.quote); else $("quote").textContent = film.quote;
-    $("quote").lang = zh ? "zh-CN" : film.lang; $("quote").className = size > 30 ? "long" : size > 14 ? "" : "short"; $("quote").style.setProperty("--n", Math.ceil(size));
-    soft("quoteZh", film.zh); $("quoteZh").hidden = zh;
+    // 台词一句一条，叠成一张拼图。字号按最长的一条算，尽量一条一行
+    const wide = film.lang === "en" || film.lang === "hi" ? .53 : 1, tidy = t => wide === 1 ? bare(t) : t, say = film.quote.split(" / ").map(tidy), zh = film.zh ? film.zh.split(" / ") : [];
+    $("shots").style.setProperty("--n", Math.max(...say.map(t => t.length)) * wide); $("shots").style.setProperty("--most", say.length > 1 ? "1.625rem" : "2.125rem");
+    $("shots").replaceChildren(...say.map((t, i) => { const p = make("p", "shot"), a = make("span", "say", t); a.lang = film.lang === "zh" ? "zh-CN" : film.lang; p.append(a); if (zh[i]) p.append(make("span", "zh", bare(zh[i]))); return p; }));
+    paint($("shots"), film.pic, 9 / 16);
     $("filmName").textContent = `${film.who ? film.who + "，" : ""}《${film.name}》`; $("filmScene").textContent = film.scene;
-    sound.day(set, d);
+    $("filmLink").textContent = film.clip ? "去看这一段" : "去找这一段"; $("filmLink").href = film.clip ? watch(film.clip) : search(film.find);
+    $("songName").textContent = song.name; $("songName").lang = /[\u3040-\u30ff]/.test(song.name) ? "ja" : /[\u4e00-\u9fff]/.test(song.name) ? "zh-CN" : "en";
+    $("songBy").textContent = song.by; $("songWhy").textContent = song.why; $("songLink").href = song.clip ? watch(song.clip) : search(`${song.name} ${song.by}`);
+    paint($("cover"), song.pic, 1);
+    disc.from(dayNo(d));
     const poem = phrases(old.line); $("oldLine").style.setProperty("--cols", poem.length);
     $("oldLine").replaceChildren(...poem.map(x => make("span", "", x))); $("oldBy").textContent = old.by;
   }
@@ -192,7 +207,7 @@
 
   // ---- 擂鼓 ----
   let ctx, run, raf, waking = false;
-  const sound = Sound({ on: () => !!run, stop: () => { run.stop(); finish(); } });      // 背景音乐、电影原声、歌都归它管
+  const disc = Disc({ on: () => !!run || waking, stop: () => { if (run) { run.stop(); finish(); } } });      // 右下角的唱片：背景音乐归它管
   const audio = () => { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); return ctx.state === "suspended" ? ctx.resume() : Promise.resolve(); };
   const sticks = [-1, 1].map(side => {
     const g = el("g", { class: "stick" }, [el("path", { d: "M-6 8L-8 142a8 8 0 0 0 16 0L6 8z", class: "wood" }), el("ellipse", { cx: 0, cy: 0, rx: 13, ry: 17, class: "tip" })]);
@@ -212,15 +227,15 @@
     [...$("lines").children].forEach(p => p.classList.remove("lit"));
     showTitle();
     $("hint").textContent = "再来一遍";
-    sound.after(whole);
+    disc.after(whole);
   }
   const slam = e => { if (!calm.matches) e.animate([{ transform: "scale(1.7)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 160, easing: "cubic-bezier(.2,.9,.3,1)" }); };
   const land = () => { thump(1); slam($("title")); };                 // 打开页面、换一天时，题目砸到鼓面上（没有声音）
   async function play() {
     if (run) { run.stop(); finish(); return; }
     if (waking) return;                                                 // 头一回点要等声音打开，这时连点两下只算一下
-    waking = true; sound.drum();
-    try { await audio(); } catch (_) { $("hint").textContent = "这个浏览器放不了声音"; sound.after(); return; } finally { waking = false; }
+    waking = true; disc.drum();
+    try { await audio(); } catch (_) { $("hint").textContent = "这个浏览器放不了声音"; disc.after(); return; } finally { waking = false; }
     const wd = viewDay().getDay();
     run = DrumMusic.schedule(ctx, ctx.currentTime + .12, { bpm: [104, 118, 122, 116, 124, 126, 100][wd], key: [-2, 0, 2, -1, 1, 3, -3][wd] });
     document.body.classList.add("playing");

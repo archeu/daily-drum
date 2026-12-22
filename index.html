@@ -7,18 +7,19 @@
 <meta name="description" content="每天一段鼓点，一仗要打。">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#A8171B">
+<meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preload" href="fonts/title.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/chant.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preconnect" href="https://i.ytimg.com">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
   <h1>每日一鼓</h1>
   <button class="text" id="back" type="button" hidden>回到今天</button>
-  <button class="text" id="music" type="button" data-music>放音乐</button>
   <nav class="days" id="days" aria-label="选日子">
     <button class="flip" id="older" type="button"></button>
     <button class="month" id="month" type="button" aria-expanded="false" aria-controls="strip"></button>
@@ -65,50 +66,29 @@
   <section class="cheer" aria-labelledby="cheerName">
     <div class="wrap">
       <h2 id="cheerName">今天来助阵的</h2>
-      <div class="film" id="film">
-        <div class="screen">
-          <div class="player" id="filmBox" hidden></div>
-          <blockquote>
-            <p id="quote"></p>
-            <p id="quoteZh"></p>
-          </blockquote>
-        </div>
-        <p class="big" id="filmName"></p>
-        <p id="filmScene"></p>
-        <div class="hear" id="filmHear"></div>
-      </div>
-      <div class="song" id="song">
-        <svg class="record" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="99" fill="#1C100D"/><g fill="none" stroke="#4A3630" stroke-width="1"><circle cx="100" cy="100" r="88"/><circle cx="100" cy="100" r="77"/><circle cx="100" cy="100" r="66"/><circle cx="100" cy="100" r="55"/></g><circle cx="100" cy="100" r="38" fill="#EFD5A2"/><circle cx="100" cy="100" r="6" fill="#A8171B"/></svg>
+      <figure class="film">
+        <blockquote class="shots" id="shots"></blockquote>
+        <figcaption>
+          <p class="big" id="filmName"></p>
+          <p id="filmScene"></p>
+          <a id="filmLink" target="_blank" rel="noopener"></a>
+        </figcaption>
+      </figure>
+      <div class="song">
+        <div class="sleeve" aria-hidden="true"><svg class="record" viewBox="0 0 200 200"><circle cx="100" cy="100" r="99" fill="#1C100D"/><g fill="none" stroke="#4A3630"><circle cx="100" cy="100" r="90"/><circle cx="100" cy="100" r="80"/><circle cx="100" cy="100" r="70"/><circle cx="100" cy="100" r="60"/><circle cx="100" cy="100" r="50"/></g></svg><i class="cover" id="cover"></i></div>
         <div>
           <p class="big" id="songName"></p>
-          <p id="songWhy"></p>
+          <p id="songBy"></p>
         </div>
-        <div class="under">
-          <div class="player" id="songBox" hidden></div>
-          <div class="hear" id="songHear"></div>
+        <div>
+          <p id="songWhy"></p>
+          <a id="songLink" target="_blank" rel="noopener">去听这首歌</a>
         </div>
       </div>
       <figure class="scroll">
         <blockquote id="oldLine"></blockquote>
         <figcaption id="oldBy"></figcaption>
       </figure>
-      <div class="tune">
-        <p class="big">背景音乐</p>
-        <p id="tuneName"></p>
-        <div class="hear">
-          <button class="listen" type="button" data-music>放音乐</button>
-          <button class="text" id="tuneNext" type="button">换一首</button>
-          <button class="text" id="tuneOwn" type="button">换成我自己的</button>
-        </div>
-        <p class="note" id="tuneNote" role="status"></p>
-      </div>
-      <details class="all">
-        <summary>整张歌单和片单</summary>
-        <p class="small">手里有音乐和片段的文件，可以一次全选进来。文件名里带上歌名或片名，就会自动对上，歌会从最响的一段放起。文件只存在这台设备的浏览器里，不上传。</p>
-        <button class="text" id="many" type="button">一次放进很多个文件</button>
-        <p class="note" id="manyNote" role="status"></p>
-        <ul id="all"></ul>
-      </details>
     </div>
   </section>
 
@@ -123,14 +103,22 @@
         <button class="text" id="copy" type="button">复制全部战绩</button>
         <p class="small">战绩只存在这台设备的浏览器里，不会上传。清掉浏览器数据就没了，想留就复制一份。</p>
       </details>
+      <div class="tune">
+        <p class="small" id="tune" role="status"></p>
+        <button class="text next" type="button">换一首</button>
+        <button class="text" id="own" type="button">换成我自己的</button>
+      </div>
     </div>
   </section>
 </main>
-<input type="file" id="file" accept="audio/*,video/*" hidden>
+<div class="player" id="player">
+  <div class="now"><p><b id="nowName"></b><span id="nowBy"></span></p><button class="next" type="button">换一首</button></div>
+  <button class="disc" id="disc" type="button"><span><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="#1C100D"/><g fill="none" stroke="#5A443C"><circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="41"/><circle cx="50" cy="50" r="36"/></g><circle cx="50" cy="50" r="31" fill="#EFD5A2"/><text x="50" y="63" text-anchor="middle">鼓</text></svg><img id="label" alt="" hidden></span></button>
+</div>
+<input type="file" id="file" accept="audio/*,video/*" multiple hidden>
 <script src="data.js"></script>
-<script src="clips.js"></script>
 <script src="music.js"></script>
-<script src="sound.js"></script>
+<script src="disc.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
