@@ -51,7 +51,9 @@
     $("lines").replaceChildren(...verse.lines.map(t => { const p = document.createElement("p"); p.textContent = t; return p; }));
     $("songName").textContent = verse.song.name; $("songWhy").textContent = `${verse.song.by}。${verse.song.why}`;
     $("songLink").href = find(`${verse.song.name} ${verse.song.by}`);
-    $("filmName").textContent = `《${verse.film.name}》`; $("filmScene").textContent = verse.film.scene;
+    $("quote").textContent = verse.film.quote; $("quote").lang = verse.film.lang === "zh" ? "zh-CN" : verse.film.lang;
+    $("quoteZh").textContent = verse.film.zh; $("quoteZh").hidden = !verse.film.zh;
+    $("filmName").textContent = `${verse.film.who ? verse.film.who + "，" : ""}《${verse.film.name}》`; $("filmScene").textContent = verse.film.scene;
     $("filmLink").href = find(verse.film.find);
     $("oldLine").textContent = verse.old.line; $("oldBy").textContent = verse.old.by;
   }

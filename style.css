@@ -63,6 +63,9 @@ a { color: inherit; text-underline-offset: .25em; }
 .fuel .wrap { display: grid; gap: 44px; }
 .fuel h2 { font-size: 1.25rem; color: var(--brass); }
 .big { font: 400 1.75rem/1.35 var(--display); margin: 4px 0 8px; }
+.big:lang(en) { line-height: 1.2; }
+.big:lang(ja) { font: 700 1.5rem/1.45 "Hiragino Sans", "Yu Gothic", "Noto Sans JP", "Noto Sans CJK JP", sans-serif; }
+.from { margin: 8px 0; color: var(--brass); }
 .fuel a { display: inline-block; padding: 9px 0; }
 .fuel .all { margin-top: 0; }
 #all { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0 32px; }
