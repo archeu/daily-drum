@@ -1,7 +1,7 @@
 (function () {
   const $ = id => document.getElementById(id);
   const KEY = "daily-drum.v1", PER = 5, TOTAL = STAGES.length * PER;
-  const NUM = ["一", "二", "三", "四", "五", "六"];
+  const NUM = ["一", "二", "三", "四", "五", "六"], WEEK = "日一二三四五六";
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
   // ---- 存取：只在本机浏览器 ----
@@ -19,7 +19,8 @@
   if (/^\d{4}-\d{2}-\d{2}$/.test(q || "")) { const [y, m, d] = q.split("-").map(Number); view = new Date(y, m - 1, d); }
   const viewDay = () => view || new Date();
   const iso = d => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
-  const dayNo = d => Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 11, 21)) / 864e5);
+  const FIRST = new Date(2026, 11, 21);                               // 第一天，用第 1 份
+  const utc = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()), dayNo = d => Math.round((utc(d) - utc(FIRST)) / 864e5);
   const todayIso = () => iso(new Date());
   let openedOn = todayIso(), verse;
 
@@ -42,22 +43,23 @@
 
   const find = q => "https://www.youtube.com/results?search_query=" + encodeURIComponent(q);
   function renderDay() {
-    const d = viewDay(), n = dayNo(d), now = new Date(), isToday = iso(d) === iso(now);
+    const d = viewDay(), n = dayNo(d);
     verse = VERSES[((n % VERSES.length) + VERSES.length) % VERSES.length];
-    $("date").textContent = `${d.getFullYear() === now.getFullYear() ? "" : d.getFullYear() + "年"}${d.getMonth() + 1}月${d.getDate()}日，星期${"日一二三四五六"[d.getDay()]}`;
+    const far = d.getFullYear() !== new Date().getFullYear();
+    $("date").textContent = `${far ? d.getFullYear() + "年" : ""}${d.getMonth() + 1}月${d.getDate()}日${far ? "" : "，星期" + WEEK[d.getDay()]}`;
+    $("date").setAttribute("aria-label", `${$("date").textContent}，选一天看往期`);
+    $("hint").textContent = view ? "点鼓，听这一天" : "点鼓，开声音";
     $("title").textContent = verse.title;
     $("title").dataset.len = verse.title.length;
     $("drum").setAttribute("aria-label", `擂鼓，播放这一天的鼓点：${verse.title}`);
     $("lines").replaceChildren(...verse.lines.map(t => { const p = document.createElement("p"); p.textContent = t; return p; }));
-    $("songName").textContent = verse.song.name; $("songWhy").textContent = `${verse.song.by}。${verse.song.why}`;
+    $("songName").textContent = verse.song.name; $("songName").lang = /[\u3040-\u30ff]/.test(verse.song.name) ? "ja" : "zh-CN"; $("songWhy").textContent = `${verse.song.by}。${verse.song.why}`;
     $("songLink").href = find(`${verse.song.name} ${verse.song.by}`);
     $("quote").textContent = verse.film.quote; $("quote").lang = verse.film.lang === "zh" ? "zh-CN" : verse.film.lang;
     $("quoteZh").textContent = verse.film.zh; $("quoteZh").hidden = !verse.film.zh;
     $("filmName").textContent = `${verse.film.who ? verse.film.who + "，" : ""}《${verse.film.name}》`; $("filmScene").textContent = verse.film.scene;
     $("filmLink").href = find(verse.film.find);
     $("oldLine").textContent = verse.old.line; $("oldBy").textContent = verse.old.by;
-    $("prev").disabled = n <= 0; $("next").disabled = n >= dayNo(now);
-    $("back").disabled = isToday; $("back").textContent = isToday ? "今天" : "回到今天";
   }
 
   // 整张歌单和片单
@@ -103,18 +105,62 @@
   }
   $("drum").addEventListener("click", play);
 
-  // ---- 看往期：最早到第一天，最晚到今天 ----
+  // ---- 看往期：点左上角的日期，打开月历。最早到第一天，最晚到今天 ----
+  const cal = $("calendar");
+  const plus = (d, k) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + k);
+  const canPick = d => dayNo(d) >= 0 && dayNo(d) <= dayNo(new Date());
+  const monthNo = d => d.getFullYear() * 12 + d.getMonth();
+  let month;                                                          // 月历正翻到哪个月，存的是当月 1 号
+  function drawMonth(target) {
+    const picked = iso(viewDay()), now = todayIso(), wins = {}, y = month.getFullYear(), m = month.getMonth();
+    state.log.forEach(x => { wins[x.d] = (wins[x.d] || 0) + 1; });
+    $("month").textContent = `${y}年${m + 1}月`;
+    $("monthPrev").disabled = monthNo(month) <= monthNo(FIRST); $("monthNext").disabled = monthNo(month) >= monthNo(new Date());
+    const days = [];
+    for (let d = month; d.getMonth() === m; d = plus(d, 1)) {
+      const b = document.createElement("button"), id = iso(d), n = wins[id];
+      b.type = "button"; b.className = n ? "day nailed" : "day"; b.textContent = d.getDate(); b.dataset.d = id; b.tabIndex = -1;
+      b.disabled = !canPick(d); b.setAttribute("aria-pressed", id === picked); if (id === now) b.setAttribute("aria-current", "date");
+      b.setAttribute("aria-label", `${m + 1}月${d.getDate()}日，星期${WEEK[d.getDay()]}${n ? `，赢过 ${n} 仗` : ""}`);
+      const day = d; b.onclick = () => { go(day); closeCal(true); };
+      days.push(b);
+    }
+    days[0].style.gridColumnStart = (month.getDay() + 6) % 7 + 1;
+    $("days").replaceChildren(...days);
+    const live = days.filter(b => !b.disabled), stop = days.find(b => b.dataset.d === (target || picked) && !b.disabled) || live[live.length - 1];
+    if (stop) stop.tabIndex = 0;
+    $("won").hidden = !days.some(b => b.classList.contains("nailed")); $("back").hidden = picked === now;
+    return stop;
+  }
+  function openCal() {
+    const d = viewDay(); month = new Date(d.getFullYear(), d.getMonth(), 1);
+    cal.hidden = false; $("date").setAttribute("aria-expanded", "true"); (drawMonth() || $("back")).focus({ preventScroll: true });
+  }
+  function closeCal(refocus) {
+    if (cal.hidden) return;
+    cal.hidden = true; $("date").setAttribute("aria-expanded", "false"); if (refocus) $("date").focus({ preventScroll: true });
+  }
+  function turn(k) { month = new Date(month.getFullYear(), month.getMonth() + k, 1); const stop = drawMonth(); if (document.activeElement.disabled || document.activeElement === document.body) stop.focus(); }
+  $("date").addEventListener("click", () => cal.hidden ? openCal() : closeCal());
+  $("monthPrev").addEventListener("click", () => turn(-1));
+  $("monthNext").addEventListener("click", () => turn(1));
+  $("back").addEventListener("click", () => { go(null); closeCal(true); });
+  $("when").addEventListener("keydown", e => {
+    if (e.key === "Escape") { closeCal(true); return; }
+    const from = e.target.dataset.d, k = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+    if (!from || !k) return;
+    e.preventDefault();
+    const [y, m, d] = from.split("-").map(Number), to = new Date(y, m - 1, d + k);
+    if (canPick(to)) { month = new Date(to.getFullYear(), to.getMonth(), 1); drawMonth(iso(to)).focus(); }
+  });
+  $("when").addEventListener("focusout", e => { if (e.relatedTarget && !$("when").contains(e.relatedTarget)) closeCal(); });
+  document.addEventListener("pointerdown", e => { if (!$("when").contains(e.target)) closeCal(); });
   function go(d) {
     if (run) { run.stop(); finish(); }
     view = d && iso(d) !== todayIso() ? d : null;
     if (location.search) history.replaceState(null, "", location.pathname);
-    renderDay(); $("hint").textContent = "点鼓，开声音";
-    if (document.activeElement === document.body || document.activeElement.disabled) (view ? $("next") : $("prev")).focus({ preventScroll: true });
+    renderDay();
   }
-  const step = k => { const d = viewDay(); go(new Date(d.getFullYear(), d.getMonth(), d.getDate() + k)); };
-  $("prev").addEventListener("click", () => step(-1));
-  $("next").addEventListener("click", () => step(1));
-  $("back").addEventListener("click", () => go(null));
 
   // ---- 路线 ----
   const doneSet = () => new Set(state.log.map(x => x.i));
@@ -174,7 +220,7 @@
   // 过了零点再回到页面，换成新的一天
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { if (run) { run.stop(); finish(); } }
-    else if (todayIso() !== openedOn) { openedOn = todayIso(); go(null); renderBattle(); }
+    else if (todayIso() !== openedOn) { openedOn = todayIso(); closeCal(); go(null); renderBattle(); }
   });
   renderDay(); renderBattle();
 })();

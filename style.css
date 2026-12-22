@@ -15,11 +15,37 @@ button { cursor: pointer; }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
 .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
 
-/* 鼓 */
-.hero { display: grid; grid-template-columns: 1fr auto; column-gap: 20px; align-items: baseline;
+/* 首屏：日期、鼓、四句词 */
+.hero { display: grid; grid-template-columns: 1fr auto; column-gap: 20px; align-items: center;
   max-width: 1180px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 20px 64px; }
-.name { font-size: 1.5rem; }
-.date { font-size: .9375rem; white-space: nowrap; }
+.name { font-size: 1.25rem; white-space: nowrap; }
+
+/* 左上角的日期，点开是月历 */
+.when { position: relative; margin-left: -8px; }
+.date { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 8px; border: 0; background: none; font: 400 1.5rem/1.2 var(--display); white-space: nowrap; }
+.date::after { content: ""; width: 9px; height: 9px; margin-top: -5px; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.date[aria-expanded="true"]::after { margin-top: 5px; transform: rotate(225deg); }
+.calendar { position: absolute; z-index: 2; top: calc(100% + 6px); left: 8px; width: min(340px, calc(100vw - 40px)); padding: 10px 12px 12px; border-radius: 6px; background: var(--soot); color: var(--pale); }
+.month { display: flex; justify-content: space-between; align-items: center; font: 400 1.25rem/1.2 var(--display); }
+.turn { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; }
+.turn::after { content: ""; width: 10px; height: 10px; border: solid currentColor; border-width: 0 0 2.5px 2.5px; transform: rotate(45deg); }
+.turn.next::after { transform: rotate(225deg); }
+.turn:disabled { opacity: .3; cursor: default; }
+.week, .days { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; }
+.week { font-size: .8125rem; }
+.day { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: none; font: 400 1.125rem/1 var(--display); }
+.day:disabled { opacity: .35; cursor: default; }
+.day:enabled:hover { background: var(--deep); }
+.day[aria-current] { box-shadow: inset 0 0 0 2px var(--hide); }
+.day[aria-pressed="true"], .day[aria-pressed="true"]:hover { background: var(--hide); color: var(--soot); }
+.day:focus-visible, .turn:focus-visible { outline-offset: -1px; }
+.day.nailed::after, .won::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--brass); }
+.day.nailed::after { position: absolute; left: 50%; bottom: 4px; margin-left: -3.5px; }
+.day.nailed[aria-pressed="true"]::after { background: var(--lacquer); }
+.won { display: flex; align-items: center; gap: 10px; margin: 10px 0 0 6px; font-size: .875rem; }
+.calendar .plain { margin-left: 4px; }
+
+/* 鼓 */
 .drum { grid-column: 1 / -1; justify-self: center; position: relative; container-type: inline-size;
   width: min(82vw, 52svh, 560px); min-width: 250px; aspect-ratio: 1; margin: 18px 0 26px; padding: 0;
   border: 0; border-radius: 50%; background: none; color: var(--soot); -webkit-tap-highlight-color: transparent; }
@@ -38,19 +64,16 @@ button { cursor: pointer; }
 #lines p { transform-origin: 0 50%; }
 .playing #lines p { opacity: .2; }
 .playing #lines p.lit { opacity: 1; }
-.days { grid-column: 1 / -1; display: flex; justify-content: space-between; width: 100%; max-width: 22rem; margin: 26px auto 0; }
-.days .plain { min-width: 4.5em; }
-.days .plain:disabled { opacity: .5; text-decoration: none; cursor: default; }
 a { color: inherit; text-underline-offset: .25em; }
 
-/* 今天这一仗 */
-.battle { background: var(--brass); color: var(--soot); padding: 84px 0 72px; clip-path: polygon(0 36px, 100% 0, 100% 100%, 0 100%); }
-.battle .wrap { display: grid; gap: 40px; }
-.direction h2 { font-size: 1.75rem; margin-bottom: 10px; }
+/* 今天这一仗在左，路线走到哪在右 */
+.battle { background: var(--brass); color: var(--soot); padding: 76px 0 64px; clip-path: polygon(0 36px, 100% 0, 100% 100%, 0 100%); }
+.battle .wrap { display: grid; gap: 44px; }
+.now h2 { font-size: 1.25rem; }
+.task { font: 400 clamp(1.625rem, 6.6vw, 2.375rem)/1.35 var(--display); margin: 8px 0 22px; }
+.direction h2 { font-size: 1.5rem; margin-bottom: 8px; }
 .direction p { max-width: 34em; }
 .pass { margin-top: 10px; font-weight: 600; }
-.now h3 { font-size: 1.25rem; }
-.task { font: 400 clamp(1.625rem, 6.6vw, 2.375rem)/1.35 var(--display); margin: 8px 0 22px; max-width: 18em; }
 .act { min-height: 52px; padding: 8px 28px; border: 0; border-radius: 4px; background: var(--soot); color: var(--pale); font-family: var(--display); font-size: 1.375rem; }
 .act:hover { background: var(--lacquer); }
 .plain { min-height: 44px; padding: 6px 0; border: 0; background: none; text-decoration: underline; text-underline-offset: .3em; }
@@ -61,13 +84,16 @@ a { color: inherit; text-underline-offset: .25em; }
 .now input::placeholder { color: #7A5A33; opacity: 1; }
 .status { margin-top: 14px; min-height: 1.75em; font-weight: 600; }
 
-/* 听的、看的、背的 */
+/* 影视原话在左，歌和诗在右 */
 .fuel { padding: 64px 0 60px; }
 .fuel .wrap { display: grid; gap: 44px; }
 .fuel h2 { font-size: 1.25rem; color: var(--brass); }
-.big { font: 400 1.75rem/1.35 var(--display); margin: 4px 0 8px; }
+.big { font: 400 1.75rem/1.35 var(--display); margin: 4px 0 8px; text-wrap: balance; }
 .big:lang(en) { line-height: 1.2; }
 .big:lang(ja) { font: 700 1.5rem/1.45 "Hiragino Sans", "Yu Gothic", "Noto Sans JP", "Noto Sans CJK JP", sans-serif; }
+#quote { font-size: clamp(1.75rem, 3.1vw, 2.375rem); margin-bottom: 14px; }
+#quote:lang(ja) { font-size: clamp(1.5rem, 2.6vw, 2rem); }
+.side { display: grid; gap: 44px; align-content: start; }
 .from { margin: 8px 0; color: var(--brass); }
 .fuel a { display: inline-block; padding: 9px 0; }
 .fuel .all { margin-top: 0; }
@@ -93,19 +119,17 @@ summary { cursor: pointer; font-family: var(--display); font-size: 1.375rem; min
 
 @media (min-width: 640px) { #route { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 900px) {
-  .hero { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 64px; padding-bottom: 88px; }
-  .date { justify-self: end; }
-  .drum { grid-column: 1; width: min(100%, 72svh); margin: 28px 0 0; }
-  .drum { grid-row: 2 / span 2; }
-  .verse { grid-column: 2; align-self: end; justify-self: start; }
-  .days { grid-column: 2; align-self: start; justify-content: start; gap: 28px; margin: 34px 0 0; }
-  .days .plain { min-width: 0; }
-  .days #back { min-width: 4em; }
-  #lines { font-size: clamp(1.75rem, 3.3vw, 2.6rem); line-height: 1.6; }
-  .battle { padding: 120px 0 96px; clip-path: polygon(0 64px, 100% 0, 100% 100%, 0 100%); }
-  .battle .wrap { grid-template-columns: 5fr 7fr; gap: 72px; }
+  /* 首屏、这一仗、影视三块共用一条中轴 */
+  .hero, .battle .wrap, .fuel .wrap { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 64px; }
+  .hero { padding-bottom: 36px; }
+  .name { justify-self: end; font-size: 1.5rem; }
+  .date { font-size: 1.75rem; }
+  .drum { grid-column: 1; justify-self: start; width: min(100%, 60svh); margin: 14px 0 0; }
+  .verse { grid-column: 2; justify-self: start; }
+  #lines { font-size: clamp(1.75rem, 3.3vw, 2.6rem); line-height: 1.7; }
+  .battle { padding: 104px 0 56px; clip-path: polygon(0 64px, 100% 0, 100% 100%, 0 100%); }
+  .fuel { padding: 80px 0 64px; }
   #route { grid-template-columns: repeat(3, 1fr); }
-  .fuel .wrap { grid-template-columns: repeat(3, 1fr); gap: 56px; }
   .fuel .all { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }

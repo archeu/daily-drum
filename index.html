@@ -16,8 +16,21 @@
 <body>
 <main>
   <section class="hero" aria-label="每天的鼓">
+    <div class="when" id="when">
+      <button class="date" id="date" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="calendar"></button>
+      <div class="calendar" id="calendar" role="dialog" aria-label="选一天看往期" hidden>
+        <div class="month">
+          <button class="turn" id="monthPrev" type="button" aria-label="上个月"></button>
+          <p id="month" aria-live="polite"></p>
+          <button class="turn next" id="monthNext" type="button" aria-label="下个月"></button>
+        </div>
+        <div class="week" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+        <div class="days" id="days"></div>
+        <p class="won" id="won">钉了铜钉的日子，打赢过仗</p>
+        <button class="plain" id="back" type="button">回到今天</button>
+      </div>
+    </div>
     <h1 class="name">每日一鼓</h1>
-    <p class="date" id="date" aria-live="polite"></p>
     <button class="drum" id="drum" type="button">
       <svg id="drumSvg" viewBox="0 0 400 400" aria-hidden="true"></svg>
       <span class="drum-title" id="title"></span>
@@ -26,22 +39,12 @@
     <div class="verse">
       <div id="lines"></div>
     </div>
-    <nav class="days" aria-label="看往期">
-      <button class="plain" id="prev" type="button">前一天</button>
-      <button class="plain" id="back" type="button">今天</button>
-      <button class="plain" id="next" type="button">后一天</button>
-    </nav>
   </section>
 
-  <section class="battle" aria-labelledby="stageName">
+  <section class="battle" aria-labelledby="nowLabel">
     <div class="wrap">
-      <div class="direction">
-        <h2 id="stageName"></h2>
-        <p id="why"></p>
-        <p class="pass">打到这里算过关：<span id="pass"></span></p>
-      </div>
       <div class="now">
-        <h3 id="nowLabel">这一仗</h3>
+        <h2 id="nowLabel">今天这一仗</h2>
         <p class="task" id="task"></p>
         <button class="act" id="win" type="button">打完了</button>
         <button class="plain" id="skip" type="button">先换一仗</button>
@@ -52,18 +55,17 @@
         </form>
         <p class="status" id="status" role="status"></p>
       </div>
+      <div class="direction">
+        <h2 id="stageName"></h2>
+        <p id="why"></p>
+        <p class="pass">打到这里算过关：<span id="pass"></span></p>
+      </div>
     </div>
   </section>
 
-  <section class="fuel" aria-label="听的、看的、背的">
+  <section class="fuel" aria-label="看的、听的、背的">
     <div class="wrap">
-      <div>
-        <h2>听一首</h2>
-        <p class="big" id="songName"></p>
-        <p id="songWhy"></p>
-        <a id="songLink" target="_blank" rel="noopener">去听这首歌</a>
-      </div>
-      <div>
+      <div class="film">
         <h2>看一段</h2>
         <blockquote>
           <p class="big" id="quote"></p>
@@ -73,10 +75,18 @@
         <p id="filmScene"></p>
         <a id="filmLink" target="_blank" rel="noopener">去看这一段</a>
       </div>
-      <div>
-        <h2>背一句</h2>
-        <p class="big" id="oldLine"></p>
-        <p id="oldBy"></p>
+      <div class="side">
+        <div>
+          <h2>听一首</h2>
+          <p class="big" id="songName"></p>
+          <p id="songWhy"></p>
+          <a id="songLink" target="_blank" rel="noopener">去听这首歌</a>
+        </div>
+        <div>
+          <h2>背一句</h2>
+          <p class="big" id="oldLine"></p>
+          <p id="oldBy"></p>
+        </div>
       </div>
       <details class="all">
         <summary>整张歌单和片单</summary>

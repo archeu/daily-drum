@@ -37,8 +37,11 @@ async def new_page(browser, w=390, h=844, now=TODAY):
     page = await ctx.new_page()
     page.on("console", lambda m: errors.append(m.text) if m.type in ("error", "warning") else None)
     page.on("pageerror", lambda e: errors.append(str(e)))
-    if now: await page.clock.set_fixed_time(now.replace(tzinfo=datetime.timezone(datetime.timedelta(hours=7))))
+    if now: await at(page, now)
     return page
+
+
+async def at(page, now): await page.clock.set_fixed_time(now.replace(tzinfo=datetime.timezone(datetime.timedelta(hours=7))))
 
 
 async def content(browser):
@@ -79,28 +82,40 @@ async def layout(browser, days, w):
 
 
 async def history(browser):
-    page = await new_page(browser); await page.goto(URL)
-    text = page.inner_text; state = lambda: page.evaluate("['prev','back','next'].map(i => document.getElementById(i).disabled)")
-    title = lambda n: page.evaluate("n => VERSES[n % VERSES.length].title", n)
-    n = (TODAY.date() - FIRST).days
-    check("打开就是今天，不能往后翻", await state() == [False, True, True] and await text("#title") == await title(n) and await text("#back") == "今天", await state())
-    await page.click("#prev")
-    check("前一天", await text("#title") == await title(n - 1) and "12月29日" in await text("#date") and await state() == [False, False, False] and await text("#back") == "回到今天", await text("#date"))
-    await page.click("#drum"); await page.wait_for_timeout(400); await page.click("#prev")
-    check("翻页时鼓点会停", await page.evaluate("document.body.className === ''") and await text("#hint") == "点鼓，开声音", await text("#hint"))
-    for _ in range(n - 2): await page.click("#prev")
-    check("翻到第一天为止", await text("#title") == await title(0) and (await state())[0] and await page.evaluate("document.activeElement.id") == "next", await text("#date"))
+    page = await new_page(browser, 320, 640); await page.goto(URL)
+    text, shown = page.inner_text, lambda: page.locator("#calendar").is_visible()
+    title = lambda d: page.evaluate("n => VERSES[n % VERSES.length].title", (d - FIRST).days)
+    focus = lambda: page.evaluate("document.activeElement.dataset.d || document.activeElement.id")
+    day = lambda d: f'.day[data-d="{d}"]'
+    today, old = TODAY.date(), datetime.date(2026, 12, 24)
+    check("打开就是今天，月历收着", await text("#title") == await title(today) and "12月30日" in await text("#date") and not await shown())
+    await page.click("#date")
+    live = await page.evaluate("[...document.querySelectorAll('.day:enabled')].map(b => b.dataset.d)")
+    check("月历只能选第一天到今天，停在今天", (live[0], live[-1], len(live)) == ("2026-12-21", "2026-12-30", 10) and await focus() == "2026-12-30" and not await page.locator("#back").is_visible(), live)
+    check("“每日一鼓”不折行", await page.evaluate("(n => n.offsetHeight < parseFloat(getComputedStyle(n).lineHeight) * 1.5)(document.querySelector('.name'))"))
+    check("12 月 1 日排在星期二那一列", await page.evaluate("document.querySelector('.day').style.gridColumnStart") == "2")
+    check("月历在窄屏上不撑破", await page.evaluate("document.documentElement.scrollWidth <= innerWidth && document.getElementById('calendar').getBoundingClientRect().right <= innerWidth"))
+    await page.click(day(old))
+    check("选一天，整页换成那天，月历收起", await text("#title") == await title(old) and "12月24日" in await text("#date") and await text("#hint") == "点鼓，听这一天" and not await shown() and await focus() == "date", await text("#date"))
+    await page.click("#drum"); await page.wait_for_timeout(400); await page.click("#date"); await page.keyboard.press("ArrowUp"); same = await focus()
+    await page.keyboard.press("ArrowLeft"); await page.keyboard.press("Enter")
+    check("键盘也能选，翻不过第一天", same == "2026-12-24" and await text("#title") == await title(old - datetime.timedelta(1)), (same, await text("#date")))
+    check("换一天时鼓点会停", await page.evaluate("document.body.className === ''"))
     await page.click("#win"); await page.fill("#result", "看往期时打完的"); await page.press("#result", "Enter")
     log = await page.evaluate(f"JSON.parse(localStorage.getItem('{KEY}')).log")
     check("看往期时打完，战绩记在今天", log == [{"d": "2026-12-30", "i": 0, "t": "看往期时打完的"}], log)
-    await page.click("#next"); check("后一天", await text("#title") == await title(1), await text("#date"))
-    await page.click("#back"); check("回到今天", await text("#title") == await title(n) and await state() == [False, True, True], await text("#date"))
-    await page.goto(f"{URL}?d=2027-01-05"); check("网址能预览以后的日子", await text("#title") == await title(15) and "2027年1月5日" in await text("#date") and (await state())[2], await text("#date"))
-    await page.click("#back"); check("从预览回到今天，网址也复原", await text("#title") == await title(n) and "?" not in page.url, page.url)
-    await page.click("#prev"); await page.clock.set_fixed_time(datetime.datetime(2026, 12, 31, 1, tzinfo=datetime.timezone(datetime.timedelta(hours=7))))
-    await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
-    check("过了零点回到页面，换成新的今天", await text("#title") == await title(n + 1) and "12月31日" in await text("#date"), await text("#date"))
-    await page.context.close()
+    await page.wait_for_timeout(900); await page.click("#date"); nails = await page.evaluate("[...document.querySelectorAll('.day.nailed')].map(b => b.dataset.d)")
+    check("赢过的那天，月历上有铜钉", nails == ["2026-12-30"] and await page.locator("#won").is_visible(), nails)
+    await page.click("#back"); check("回到今天", await text("#title") == await title(today) and not await shown(), await text("#date"))
+    await page.click("#date"); await page.keyboard.press("Escape"); esc = not await shown() and await focus() == "date"
+    await page.click("#date"); await page.mouse.click(200, 620); check("按 Esc、点别处，月历都会收起", esc and not await shown())
+    await page.goto(f"{URL}?d=2027-01-05"); check("网址能预览以后的日子", await text("#title") == await title(datetime.date(2027, 1, 5)) and "2027年1月5日" in await text("#date"), await text("#date"))
+    await page.click("#date"); await page.click("#back"); check("从预览回到今天，网址也复原", await text("#title") == await title(today) and "?" not in page.url, page.url)
+    await page.click("#date"); await page.click(day(old)); await at(page, datetime.datetime(2026, 12, 31, 1)); await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    check("过了零点回到页面，换成新的今天", await text("#title") == await title(datetime.date(2026, 12, 31)) and "12月31日" in await text("#date"), await text("#date"))
+    await at(page, datetime.datetime(2027, 2, 3, 9)); await page.goto(URL); await page.click("#date"); await page.click("#monthPrev"); await page.click("#monthPrev")
+    edge = await page.locator("#monthPrev").is_disabled() and "2026年12月" == await text("#month"); await page.click("#monthNext"); await page.click(day("2027-01-18"))
+    check("能翻到上个月，最早翻到第一个月", edge and await text("#title") == await title(datetime.date(2027, 1, 18)), await text("#date")); await page.context.close()
 
 
 async def battles(browser):
@@ -134,7 +149,8 @@ async def shots(browser):
     if not SHOTS: return
     for name, w, h in [("phone", 390, 844), ("small", 320, 640), ("wide", 1360, 860)]:
         page = await new_page(browser, w, h); await page.goto(URL); await page.evaluate("document.fonts.ready"); await page.screenshot(path=SHOTS / f"{name}-full.png", full_page=True)
-        await page.click("#prev"); await page.wait_for_timeout(200); await page.screenshot(path=SHOTS / f"{name}-past.png"); await page.context.close()
+        await page.evaluate("([k, v]) => localStorage.setItem(k, v)", [KEY, json.dumps({"pos": 7, "log": [{"d": f"2026-12-{d}", "i": i, "t": "x"} for i, d in enumerate((22, 23, 26, 29))]})])
+        await page.reload(); await page.click("#date"); await page.click('.day[data-d="2026-12-28"]'); await page.click("#date"); await page.screenshot(path=SHOTS / f"{name}-calendar.png"); await page.context.close()
 
 
 async def main():
