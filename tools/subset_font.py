@@ -1,25 +1,40 @@
 #!/usr/bin/env python3
-"""把得意黑（Smiley Sans）裁成只含页面用字的小字体，输出 fonts/display.woff2。改了文字以后重跑。
+"""裁毛笔字体：只留页面用得到的字。改过 data.js、index.html 或 app.js 里的字，就重新跑一次。
 
 依赖：pip install fonttools brotli
-用法：python3 tools/subset_font.py 得意黑的路径/SmileySans-Oblique.ttf
-下载：https://github.com/atelier-anchor/smiley-sans/releases
-许可：SIL OFL 1.1。裁剪后的字体不能沿用保留字体名，所以改名为 DrumDisplay。
+用法：python3 tools/subset_font.py        原字体第一次会自动下载到 tools/.fonts（不进仓库）
+
+fonts/title.woff2  志莽行书，只写鼓面上的题目
+fonts/chant.woff2  马善政楷，四句词、小标题和古诗文
+两款都是 SIL OFL 1.1，许可在 fonts/OFL.txt。
 """
-import sys
+import re, urllib.request
 from pathlib import Path
 from fontTools import subset
 from fontTools.ttLib import TTFont
 
 ROOT = Path(__file__).resolve().parent.parent
-chars = {c for f in ("data.js", "index.html", "app.js") for c in (ROOT / f).read_text(encoding="utf-8") if ord(c) > 0x2000}
-chars |= {chr(c) for c in range(0x20, 0x7F)}
-font = TTFont(sys.argv[1])
-missing = sorted(chars - {chr(c) for c in font.getBestCmap()})
-opt = subset.Options(); opt.flavor = "woff2"; opt.layout_features = ["*"]
-s = subset.Subsetter(opt); s.populate(unicodes=[ord(c) for c in chars]); s.subset(font)
-for r in font["name"].names:
-    if r.nameID in (1, 3, 4, 6, 16): r.string = "DrumDisplay"
-out = ROOT / "fonts" / "display.woff2"
-font.flavor = "woff2"; font.save(out)
-print(f"{len(chars)} 个字，{out.stat().st_size // 1024} KB；字体里没有的字：{''.join(missing) or '无'}")
+CACHE = ROOT / "tools" / ".fonts"
+BASE = "https://raw.githubusercontent.com/google/fonts/main/ofl/"
+read = lambda f: (ROOT / f).read_text(encoding="utf-8")
+data = read("data.js")
+
+join = lambda pattern, text=data: "".join(re.findall(pattern, text))
+titles = join(r'title: "([^"]*)"')
+lines = "".join(join(r'"([^"]*)"', m) for m in re.findall(r"lines: \[(.*?)\]", data, re.S))
+poems = join(r'old: \{ line: "([^"]*)"') + join(r'old: \{ line: "[^"]*", by: "([^"]*)"')
+stages = join(r'\bname: "([^"]*)"', data[data.index("STAGES"):])
+heads = join(r"(?s)<h[12][^>]*>(.*?)</h[12]>", read("index.html")) + "".join(l for l in read("app.js").splitlines() if re.search(r'\$\("(nowLabel|cheerName)"\)', l))
+
+for out, src, text in [("title", "zhimangxing/ZhiMangXing-Regular.ttf", titles), ("chant", "mashanzheng/MaShanZheng-Regular.ttf", titles + lines + poems + stages + heads)]:
+    ttf = CACHE / src.split("/")[1]
+    if not ttf.exists():
+        CACHE.mkdir(parents=True, exist_ok=True); urllib.request.urlretrieve(BASE + src, ttf)
+    font = TTFont(ttf); chars = {c for c in text if ord(c) > 0x7F}
+    lack = sorted(c for c in chars if ord(c) not in font.getBestCmap())
+    opt = subset.Options(); opt.flavor = "woff2"; opt.layout_features = ["vert", "vrt2"]; opt.hinting = False
+    s = subset.Subsetter(opt); s.populate(unicodes=[ord(c) for c in chars] + [0x20]); s.subset(font)
+    for r in font["name"].names:
+        if r.nameID in (1, 3, 4, 6, 16): r.string = "Drum" + out.capitalize()
+    path = ROOT / "fonts" / f"{out}.woff2"; font.flavor = "woff2"; font.save(path)
+    print(f"{path.name}：{len(chars)} 个字，{path.stat().st_size // 1024} KB；字体里没有、会用系统楷体补的：{''.join(lack) or '无'}")

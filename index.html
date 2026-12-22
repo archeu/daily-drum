@@ -6,88 +6,83 @@
 <title>每日一鼓</title>
 <meta name="description" content="每天一段鼓点，一仗要打。">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#B3121D">
+<meta name="theme-color" content="#A8171B">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="preload" href="fonts/display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/title.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/chant.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<header class="top">
+  <h1>每日一鼓</h1>
+  <button class="text" id="back" type="button" hidden>回到今天</button>
+  <nav class="days" aria-label="选日子">
+    <button class="flip" id="older" type="button" aria-label="往前翻一周"></button>
+    <div class="strip" id="strip"></div>
+    <button class="flip newer" id="newer" type="button" aria-label="往后翻一周"></button>
+  </nav>
+</header>
 <main>
-  <section class="hero" aria-label="每天的鼓">
-    <div class="when" id="when">
-      <button class="date" id="date" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="calendar"></button>
-      <div class="calendar" id="calendar" role="dialog" aria-label="选一天看往期" hidden>
-        <div class="month">
-          <button class="turn" id="monthPrev" type="button" aria-label="上个月"></button>
-          <p id="month" aria-live="polite"></p>
-          <button class="turn next" id="monthNext" type="button" aria-label="下个月"></button>
-        </div>
-        <div class="week" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
-        <div class="days" id="days"></div>
-        <p class="won" id="won">钉了铜钉的日子，打赢过仗</p>
-        <button class="plain" id="back" type="button">回到今天</button>
-      </div>
-    </div>
-    <h1 class="name">每日一鼓</h1>
+  <section class="hero" aria-label="鼓和四句词">
     <button class="drum" id="drum" type="button">
-      <svg id="drumSvg" viewBox="0 0 400 400" aria-hidden="true"></svg>
-      <span class="drum-title" id="title"></span>
-      <span class="drum-hint" id="hint">点鼓，开声音</span>
+      <svg id="drumSvg" viewBox="0 0 400 424" aria-hidden="true"></svg>
+      <span class="head" id="head">
+        <span class="face" id="title"></span>
+        <span class="hint" id="hint">点鼓，开声音</span>
+      </span>
+      <svg class="sticks" id="sticks" viewBox="0 0 400 424" aria-hidden="true"></svg>
     </button>
-    <div class="verse">
-      <div id="lines"></div>
-    </div>
+    <div class="lines" id="lines"></div>
   </section>
 
   <section class="battle" aria-labelledby="nowLabel">
     <div class="wrap">
-      <div class="now">
-        <h2 id="nowLabel">今天这一仗</h2>
-        <p class="task" id="task"></p>
-        <button class="act" id="win" type="button">打完了</button>
-        <button class="plain" id="skip" type="button">先换一仗</button>
-        <form id="report" hidden>
-          <label for="result">战果写一句</label>
-          <input id="result" type="text" maxlength="120" autocomplete="off" placeholder="比如：问了 3 个人，1 个回了">
-          <button class="act" type="submit">钉上铜钉</button>
-        </form>
-        <p class="status" id="status" role="status"></p>
+      <h2 id="nowLabel">今天这一仗</h2>
+      <p class="task" id="task"></p>
+      <div class="acts" id="acts">
+        <button class="stud-button" id="win" type="button">打完了</button>
+        <button class="text" id="skip" type="button">先换一仗</button>
       </div>
-      <div class="direction">
-        <h2 id="stageName"></h2>
+      <form id="report" hidden>
+        <label for="result">战果写一句</label>
+        <input id="result" type="text" maxlength="120" autocomplete="off" placeholder="比如：问了 3 个人，1 个回了">
+        <button class="act" type="submit">钉上铜钉</button>
+      </form>
+      <p class="status" id="status" role="status"></p>
+      <div class="stage">
+        <p class="stage-name" id="stageName"></p>
         <p id="why"></p>
-        <p class="pass">打到这里算过关：<span id="pass"></span></p>
+        <p>打到这里算过关：<span id="pass"></span></p>
       </div>
     </div>
   </section>
 
-  <section class="fuel" aria-label="看的、听的、背的">
+  <section class="cheer" aria-labelledby="cheerName">
     <div class="wrap">
+      <h2 id="cheerName">今天来助阵的</h2>
       <div class="film">
-        <h2>看一段</h2>
-        <blockquote>
-          <p class="big" id="quote"></p>
+        <blockquote class="screen">
+          <p id="quote"></p>
           <p id="quoteZh"></p>
         </blockquote>
-        <p class="from" id="filmName"></p>
+        <p class="big" id="filmName"></p>
         <p id="filmScene"></p>
         <a id="filmLink" target="_blank" rel="noopener">去看这一段</a>
       </div>
-      <div class="side">
+      <div class="song">
+        <svg class="record" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="99" fill="#1C100D"/><g fill="none" stroke="#4A3630" stroke-width="1"><circle cx="100" cy="100" r="88"/><circle cx="100" cy="100" r="77"/><circle cx="100" cy="100" r="66"/><circle cx="100" cy="100" r="55"/></g><circle cx="100" cy="100" r="38" fill="#EFD5A2"/><circle cx="100" cy="100" r="6" fill="#A8171B"/></svg>
         <div>
-          <h2>听一首</h2>
           <p class="big" id="songName"></p>
           <p id="songWhy"></p>
           <a id="songLink" target="_blank" rel="noopener">去听这首歌</a>
         </div>
-        <div>
-          <h2>背一句</h2>
-          <p class="big" id="oldLine"></p>
-          <p id="oldBy"></p>
-        </div>
       </div>
+      <figure class="scroll">
+        <blockquote id="oldLine"></blockquote>
+        <figcaption id="oldBy"></figcaption>
+      </figure>
       <details class="all">
         <summary>整张歌单和片单</summary>
         <ul id="all"></ul>
@@ -97,12 +92,12 @@
 
   <section class="route" aria-labelledby="routeName">
     <div class="wrap">
-      <h2 id="routeName">从没头绪，到认准一件事</h2>
+      <h2 id="routeName"><span class="phrase">从没头绪，</span><span class="phrase">到认准一件事</span></h2>
       <ol id="route"></ol>
       <details id="logBox">
         <summary id="logSummary"></summary>
         <ul id="log"></ul>
-        <button class="plain" id="copy" type="button">复制全部战绩</button>
+        <button class="text" id="copy" type="button">复制全部战绩</button>
         <p class="small">战绩只存在这台设备的浏览器里，不会上传。清掉浏览器数据就没了，想留就复制一份。</p>
       </details>
     </div>
