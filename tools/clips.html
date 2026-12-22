@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>来源体检</title>
+<style>
+  body { max-width: 760px; margin: 0 auto; padding: 24px 20px 60px; font: 1rem/1.7 system-ui, "PingFang SC", "Noto Sans SC", sans-serif; color: #FBEBCB; background: #640B10; }
+  h1 { font-size: 1.5rem; } button { min-height: 44px; padding: 6px 20px; margin: 8px 12px 8px 0; border: 0; border-radius: 22px; background: #EFD5A2; color: #1C100D; font: inherit; font-weight: 700; }
+  #stage { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; } #stage iframe { width: 230px; height: 200px; border: 0; }
+  ul { list-style: none; padding: 0; } li { padding: 4px 0; } .no { color: #F2A08F; } #sum { font-weight: 700; }
+</style>
+</head>
+<body>
+<h1>来源体检</h1>
+<p>把每部片、每首歌的来源静音试放一秒，看在你现在这个网络里放不放得出来。大约三分钟。某个来源放不出来不要紧，页面会自动换下一个；整行都放不出来的，才需要换来源，或者放你自己的文件。</p>
+<button id="go" type="button">开始试</button><button id="copy" type="button" hidden>复制结果</button>
+<p id="sum" role="status"></p>
+<div id="stage"></div>
+<ul id="out"></ul>
+<script src="../clips.js"></script>
+<script>
+  const $ = id => document.getElementById(id), CODE = { 2: "编号不对", 5: "播放器出错", 100: "视频没了", 101: "不许嵌入或地区不行", 150: "不许嵌入或地区不行", 153: "没带来源网址" };
+  const rows = [], jobs = [];
+  for (const [kind, label] of [["film", "片"], ["song", "歌"]]) for (const name in CLIPS[kind]) {
+    const row = { kind, name, li: document.createElement("li"), ids: CLIPS[kind][name].split(" ").filter(Boolean).map(x => ({ id: x.split(":").pop(), as: x.includes(":") ? x[0] : "" })) };
+    row.show = () => { const ok = row.ids.some(x => x.ok); row.li.className = row.ids.every(x => x.r) && !ok ? "no" : "";
+      row.li.textContent = `${label} ${name}：` + (row.ids.map(x => `${x.as ? x.as + ":" : ""}${x.id} ${x.r || "没试"}`).join("；") || "没有官方来源"); };
+    rows.push(row); row.show(); $("out").append(row.li); row.ids.forEach(x => jobs.push([row, x]));
+  }
+  const total = () => { const n = k => { const a = rows.filter(r => r.kind === k); return `${a.filter(r => r.ids.some(x => x.ok)).length}/${a.length}`; };
+    $("sum").textContent = `试了 ${jobs.filter(j => j[1].r).length}/${jobs.length} 个来源。能放的：片 ${n("film")}，歌 ${n("song")}`; };
+  function one([row, x]) {
+    return new Promise(done => {
+      const box = document.createElement("div"); $("stage").append(box); let p, over = false;
+      const end = (r, ok) => { if (over) return; over = true; let t = ""; try { const d = p.getVideoData(); t = d.title ? `《${d.title}》${d.author}` : ""; } catch (_) {}
+        x.ok = ok; x.r = r + t; row.show(); total(); try { p.destroy(); } catch (_) {} box.remove(); done(); };
+      p = new YT.Player(box, { host: "https://www.youtube-nocookie.com", width: 230, height: 200, videoId: x.id, playerVars: { autoplay: 1, mute: 1, playsinline: 1 }, events: {
+        onReady: e => { e.target.mute(); e.target.playVideo(); }, onError: e => end(CODE[e.data] || `错误 ${e.data}`, false),
+        onStateChange: e => { if (e.data === 1) setTimeout(() => end("能放", true), 700); } } });
+      setTimeout(() => end("等太久，没放出来", false), 12000);
+    });
+  }
+  $("go").onclick = () => {
+    $("go").hidden = true; total(); let next = 0;
+    window.onYouTubeIframeAPIReady = async () => { const run = async () => { while (next < jobs.length) await one(jobs[next++]); }; await Promise.all([run(), run(), run()]); $("sum").append("。试完了"); $("copy").hidden = false; };
+    const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; document.head.append(s);
+  };
+  $("copy").onclick = async () => { await navigator.clipboard.writeText($("sum").textContent + "\n" + rows.map(r => r.li.textContent).join("\n")); $("copy").textContent = "复制好了"; };
+  if (location.search === "?go") $("go").click();
+</script>
+</body>
+</html>
