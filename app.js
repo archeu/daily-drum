@@ -106,50 +106,69 @@
     drawStrip();
   }
 
-  // ---- 选日子：一周一页，横着翻，不弹出任何东西，所以盖不住鼓 ----
-  const strip = $("strip"); let page = 0;                             // page：正显示第几周
-  function drawStrip() {
-    const held = strip.contains(document.activeElement), now = dayNo(new Date()), sel = dayNo(viewDay()), wins = {};
+  // ---- 选日子：平时一周一页，点月份展开成一月一页。展开是把鼓往下推，不盖在上面 ----
+  const strip = $("strip"); let page = 0, whole = false;               // page：正显示第几页；whole：展开成整月了没有
+  const pageOf = n => { const d = dayAt(n); return Math.max(0, whole ? (d.getFullYear() - FIRST.getFullYear()) * 12 + d.getMonth() - FIRST.getMonth() : Math.floor(n / 7)); };
+  const pageStart = p => whole ? dayNo(new Date(FIRST.getFullYear(), FIRST.getMonth() + p, 1)) : p * 7;
+  // near：要停在哪一天所在的那一页，不写就是正在看的那天
+  function drawStrip(near) {
+    const held = strip.contains(document.activeElement), tall = strip.offsetHeight, now = dayNo(new Date()), sel = dayNo(viewDay()), wins = {}, pages = [];
     state.log.forEach(x => { wins[x.d] = (wins[x.d] || 0) + 1; });
-    const weeks = [];
-    for (let w = 0; w <= Math.floor(Math.max(now, sel, 0) / 7); w++) {
-      const ol = make("ol", "week"), mon = dayAt(w * 7), head = make("li", "month"), y = mon.getFullYear();
-      head.append(make("span", "", y === new Date().getFullYear() ? "" : y), make("span", "", `${mon.getMonth() + 1}月`)); ol.append(head);
-      for (let n = w * 7; n < w * 7 + 7; n++) {
-        const li = make("li"), d = dayAt(n), won = wins[iso(d)], open = n <= now || n === sel, b = make(open ? "button" : "span", "day" + (won ? " won" : ""));
-        b.append(make("span", "", WEEK[d.getDay()]), make("span", "num", d.getDate()));
-        if (open) {
-          b.type = "button"; b.dataset.d = iso(d); b.tabIndex = n === sel ? 0 : -1; b.onclick = () => go(d);
-          b.setAttribute("aria-pressed", n === sel); if (n === now) b.setAttribute("aria-current", "date");
-          b.title = `${d.getMonth() + 1}月${d.getDate()}日，星期${WEEK[d.getDay()]}，${verseOf(d).title}${won ? `，赢过 ${won} 仗` : ""}`; b.setAttribute("aria-label", b.title);
-        } else li.setAttribute("aria-hidden", "true");
-        li.append(b); ol.append(li);
-      }
-      weeks.push(ol);
+    const cell = n => {
+      const li = make("li"), d = dayAt(n), won = wins[iso(d)], open = (n >= 0 && n <= now) || n === sel, b = make(open ? "button" : "span", "day" + (won ? " won" : ""));
+      if (!whole) b.append(make("span", "", WEEK[d.getDay()]));
+      b.append(make("span", "num", d.getDate())); li.append(b);
+      if (!open) { li.setAttribute("aria-hidden", "true"); return li; }
+      b.type = "button"; b.dataset.d = iso(d); b.tabIndex = n === sel ? 0 : -1; b.onclick = () => go(d);
+      b.setAttribute("aria-pressed", n === sel); if (n === now) b.setAttribute("aria-current", "date");
+      b.title = `${d.getMonth() + 1}月${d.getDate()}日，星期${WEEK[d.getDay()]}，${verseOf(d).title}${won ? `，赢过 ${won} 仗` : ""}`; b.setAttribute("aria-label", b.title);
+      return li;
+    };
+    for (let p = 0; p <= pageOf(Math.max(now, sel, 0)); p++) {
+      const ol = make("ol", "page"), from = pageStart(p), to = pageStart(p + 1);
+      if (whole) ol.append(...[..."一二三四五六日"].map(w => { const li = make("li", "", w); li.setAttribute("aria-hidden", "true"); return li; }));
+      for (let n = from; n < to; n++) ol.append(cell(n));
+      if (whole) ol.children[7].style.gridColumnStart = (dayAt(from).getDay() + 6) % 7 + 1;       // 1 号排到它是星期几的那一列
+      pages.push(ol);
     }
-    strip.replaceChildren(...weeks);
-    $("older").hidden = $("newer").hidden = weeks.length < 2;             // 箭头会占宽度，先定下来再对齐
-    page = Math.max(0, Math.floor(sel / 7)); align();
+    strip.replaceChildren(...pages);
+    $("days").classList.toggle("whole", whole);
+    $("older").hidden = $("newer").hidden = pages.length < 2;             // 箭头会占宽度，先定下来再对齐
+    page = pageOf(near === undefined ? sel : near); align();
     if (held) focusDay();
+    if (tall && tall !== strip.offsetHeight && !calm.matches) strip.animate([{ height: `${tall}px` }, { height: `${strip.offsetHeight}px` }], { duration: 200, easing: "ease-out" });
   }
   const focusDay = () => { const b = strip.querySelector('[aria-pressed="true"]'); if (b) b.focus({ preventScroll: true }); };
-  function align() { strip.scrollLeft = page * strip.clientWidth; arrows(); }
-  function arrows() { $("older").disabled = page <= 0; $("newer").disabled = page >= strip.children.length - 1; }
+  function align() { strip.scrollLeft = page * strip.clientWidth; showPage(); }
+  function showPage() {
+    const d = dayAt(pageStart(page)), y = d.getFullYear(), m = d.getMonth() + 1, unit = whole ? "月" : "周";
+    $("older").disabled = page <= 0; $("newer").disabled = page >= strip.children.length - 1;
+    $("older").setAttribute("aria-label", `往前翻一${unit}`); $("newer").setAttribute("aria-label", `往后翻一${unit}`);
+    $("month").replaceChildren(make("span", "", y === new Date().getFullYear() ? "" : y), make("span", "", `${m}月`));
+    $("month").setAttribute("aria-expanded", whole); $("month").title = whole ? "收起，只看一周" : "展开，看整月"; $("month").setAttribute("aria-label", `${y}年${m}月，${$("month").title}`);
+  }
   function flip(k) {
     page += k; align();
     if (!calm.matches) strip.children[page].animate([{ transform: `translateX(${k * 48}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 180, easing: "ease-out" });
   }
+  // 展开时停在正显示的那一周所在的月；收起时回到正在看的那天
+  function toggleMonth() {
+    const sel = dayNo(viewDay()), near = whole || pageOf(sel) === page ? sel : pageStart(page);
+    whole = !whole; drawStrip(near);
+  }
+  $("month").addEventListener("click", toggleMonth);
+  $("days").addEventListener("keydown", e => { if (whole && e.key === "Escape") { toggleMonth(); $("month").focus(); } });
   $("older").addEventListener("click", () => flip(-1));
   $("newer").addEventListener("click", () => flip(1));
-  strip.addEventListener("scroll", () => { page = Math.round(strip.scrollLeft / strip.clientWidth); arrows(); }, { passive: true });
+  strip.addEventListener("scroll", () => { const p = Math.round(strip.scrollLeft / strip.clientWidth); if (p !== page) { page = p; showPage(); } }, { passive: true });
   new ResizeObserver(align).observe(strip);
   strip.addEventListener("keydown", e => {
-    const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key], all = [...strip.querySelectorAll("button")], to = k && all[all.indexOf(e.target) + k];
+    const k = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key], all = [...strip.querySelectorAll("button")], to = k && all[all.indexOf(e.target) + k];
     if (to) { e.preventDefault(); to.focus(); }
   });
   function go(d) {
     if (run) { run.stop(); finish(); }
-    view = d && iso(d) !== todayIso() ? d : null;
+    view = d && iso(d) !== todayIso() ? d : null; whole = false;
     if (location.search) history.replaceState(null, "", location.pathname);
     renderDay(); land();
   }

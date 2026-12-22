@@ -18,10 +18,11 @@
 <header class="top">
   <h1>每日一鼓</h1>
   <button class="text" id="back" type="button" hidden>回到今天</button>
-  <nav class="days" aria-label="选日子">
-    <button class="flip" id="older" type="button" aria-label="往前翻一周"></button>
+  <nav class="days" id="days" aria-label="选日子">
+    <button class="flip" id="older" type="button"></button>
+    <button class="month" id="month" type="button" aria-expanded="false" aria-controls="strip"></button>
     <div class="strip" id="strip"></div>
-    <button class="flip newer" id="newer" type="button" aria-label="往后翻一周"></button>
+    <button class="flip newer" id="newer" type="button"></button>
   </nav>
 </header>
 <main>

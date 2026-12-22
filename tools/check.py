@@ -133,10 +133,33 @@ async def history(browser):
     await page.click("#back"); check("从预览回到今天，网址也复原", await text("#title") == await title(today) and "?" not in page.url, page.url)
     await page.click("#older"); await page.click(day(old)); await at(page, datetime.datetime(2026, 12, 31, 1)); await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     check("过了零点回到页面，换成新的今天", await text("#title") == await title(datetime.date(2026, 12, 31)) and await now() == "2026-12-31", await now())
-    await at(page, datetime.datetime(2028, 3, 1, 9)); await page.goto(URL); weeks = await page.locator(".week").count()
+    await at(page, datetime.datetime(2028, 3, 1, 9)); await page.goto(URL); weeks = await page.locator(".page").count()
     for _ in range(weeks - 1): await page.click("#older")
-    first = await seen(), await page.locator(".month >> nth=0").inner_text()
+    first = await seen(), await page.inner_text("#month")
     check("一年多以后，也能连着按回第一周，往年标出年份", weeks == 63 and first[0] == days[:7] and first[1].split() == ["2026", "12月"], (weeks, first)); await page.context.close()
+
+
+async def month(browser, w, h):
+    # 点月份展开整月：鼓只能被往下推，不能被盖住，也不能被推出第一屏
+    page = await new_page(browser, w, h, datetime.datetime(2027, 2, 3, 9)); await page.goto(URL); await page.evaluate("document.fonts.ready"); out = []
+    look = lambda: page.evaluate("""() => { settle(); const s = box($('strip')), d = box($('drum')), days = [...document.querySelectorAll('button.day')].filter(b => box(b).left > s.left - 1 && box(b).right < s.right + 1);
+      return { month: $('month').innerText.split(/\\s+/).filter(Boolean).join(''), open: $('month').getAttribute('aria-expanded') === 'true', days: days.map(b => b.dataset.d), top: Math.round(d.top), covered: covered().length,
+        below: d.bottom > innerHeight || s.bottom > d.top, over: document.documentElement.scrollWidth > innerWidth, older: !$('older').disabled, newer: !$('newer').disabled,
+        cols: new Set(days.filter(b => new Date(b.dataset.d).getDay() === 1).map(b => Math.round(box(b).left))).size, title: $('title').textContent, focus: document.activeElement.dataset.d || document.activeElement.id }; }""")
+    def expect(step, r, **want):
+        want = {"covered": 0, "below": False, "over": False, **want}; no = {k: (r[k], v) for k, v in want.items() if r[k] != v}
+        if no: out.append((step, no))
+    every = lambda y, m, a, b: [f"{y}-{m:02d}-{d:02d}" for d in range(a, b + 1)]
+    shut = await look(); expect("收着", shut, open=False, month="2月", days=every(2027, 2, 1, 3))
+    await page.click("#month"); r = await look(); expect("展开", r, open=True, month="2月", days=every(2027, 2, 1, 3), newer=False, older=True); out += [] if r["top"] > shut["top"] + 80 else ["鼓没有往下让"]
+    await page.click("#older"); expect("翻到一月", await look(), month="1月", days=every(2027, 1, 1, 31), cols=1, newer=True)
+    if SHOTS and w in (390, 1360): await page.screenshot(path=SHOTS / f"month-{w}.png")
+    await page.click("#older"); expect("翻到第一个月", await look(), month="202612月", days=every(2026, 12, 21, 31), older=False)
+    await page.click('button.day[data-d="2026-12-25"]'); expect("选一天就收起", await look(), open=False, top=shut["top"], month="202612月", days=every(2026, 12, 21, 27), title="开路", focus="2026-12-25")
+    await page.click("#month"); await page.focus('button.day[data-d="2026-12-25"]'); await page.keyboard.press("ArrowDown"); await page.wait_for_timeout(150); expect("方向键往下一行，跨到下个月", await look(), focus="2027-01-01", month="1月")
+    await page.keyboard.press("Escape"); expect("按 Esc 收起", await look(), open=False, top=shut["top"], days=every(2026, 12, 21, 27), focus="month")
+    await page.click("#newer"); await page.click("#newer"); await page.click("#month"); expect("展开时停在正显示的那一周所在的月", await look(), open=True, month="1月"); await page.click("#month")
+    check(f"{w}×{h}：展开整月、翻月、选日子、收起，鼓都没被挡住", not out, out); await page.context.close()
 
 
 async def battles(browser):
@@ -193,7 +216,8 @@ async def main():
         browser = await pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
         n = await content(browser)
         await asyncio.gather(play(browser), history(browser), battles(browser), sound(browser), calm(browser), shots(browser),
-                             *(layout(browser, n, w) for w in (320, 390, 1000, 1360)))
+                             *(layout(browser, n, w) for w in (320, 390, 1000, 1360)),
+                             *(month(browser, w, h) for w, h in ((320, 640), (390, 844), (1000, 800), (1360, 860))))
     check("控制台没有报错", not errors, errors)
     print(f"\n有 {len(bad)} 项不对，先别推送" if bad else "\n全部通过"); sys.exit(bool(bad))
 
