@@ -19,7 +19,7 @@ KEY = "daily-drum.v1"
 bad, errors, outside = [], [], []            # outside：除了剧照和音乐，页面还连了哪些外面的网址，应该一个都没有
 
 
-def png(w, h):                               # 一张上浅下深的假图，剧照和封面都用它顶替，检查时不用真去外面取
+def png(w, h):                               # 一张上浅下深的假图，剧照用它顶替，检查时不用真去外面取
     line = lambda y: b"\0" + bytes((150 - y * 90 // h, 140 - y * 80 // h, 130 - y * 70 // h)) * w
     part = lambda k, d: struct.pack(">I", len(d)) + k + d + struct.pack(">I", zlib.crc32(k + d))
     return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">2I5B", w, h, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress(b"".join(map(line, range(h))))) + part(b"IEND", b"")
@@ -31,7 +31,7 @@ def wav(seconds):                            # 一段假的音乐
     return out.getvalue()
 
 
-STILL, GREY, COVER, SONG = png(480, 270), png(120, 90), png(130, 130), wav(20)
+STILL, GREY, SONG = png(480, 270), png(120, 90), wav(20)
 OUTER, WATCH = "https://music.163.com/song/media/outer/url?id=", "https://www.youtube.com/watch?v="
 
 
@@ -66,7 +66,6 @@ async def elsewhere(route):
     if url.startswith(WATCH): return await route.fulfill(content_type="text/html", body="<p>video</p>")       # 点了链接才开的
     dead = getattr(route.request.frame.page.context, "dead", ())          # 这一页里，哪些东西装作取不到
     if url.startswith("https://i.ytimg.com/vi/"): await route.fulfill(content_type="image/png", body=GREY if "still" in dead else STILL)
-    elif url.startswith("https://p1.music.126.net/"): await route.fulfill(content_type="image/png", body=COVER)
     elif url.startswith(OUTER):
         gone = "song" in dead or url[len(OUTER):-4] in dead
         await route.fulfill(content_type="text/html" if gone else "audio/wav", body="<p>404</p>" if gone else SONG)
@@ -93,32 +92,37 @@ async def content(browser):
       VERSES.forEach((v, i) => { const f = v.film || {}, no = `第 ${i + 1} 份 ${v.title}`;
         if (!str(v.title) || v.title.length > 4) out.push(no + ' 标题要 1 到 4 个字');
         if (!Array.isArray(v.lines) || v.lines.length !== 4 || !v.lines.every(str)) out.push(no + ' 要正好四句');
-        if (!v.song || !['name', 'by', 'why'].every(k => str(v.song[k]))) out.push(no + ' 歌缺字段');
+        const s = v.song || {}; if (!['name', 'by', 'lang', 'words'].every(k => str(s[k]))) out.push(no + ' 歌缺字段');
+        else { if (s.lang !== 'zh' && !str(s.zh)) out.push(no + ' 外文歌词缺译文'); if (s.words.split(' / ').length > 4 || s.words.length > 100) out.push(no + ' 歌词只取一两句，别超过四行'); }
         if (!['name', 'lang', 'quote', 'scene', 'find'].every(k => str(f[k])) || typeof f.who !== 'string') out.push(no + ' 影视缺字段');
         if (f.lang !== 'zh' && !str(f.zh)) out.push(no + ' 外语原话缺译文');
         if (!v.old || !str(v.old.line) || !str(v.old.by)) out.push(no + ' 古诗文缺字段'); });
       VERSES.forEach((v, i) => { const no = `第 ${i + 1} 份 ${v.title}`, f = v.film, zh = f.zh ? f.zh.split(' / ') : [];
+        const m = /^[\\w-]{11}\\/(?:hq)?[0-3] (\\d+) (\\d+) (\\d+)$/.exec(f.pic || '');
+        if (f.pic !== '' && (!m || +m[1] + +m[3] > 100 || +m[3] < 20)) out.push(`${no} 影视的 pic 要写成“编号/第几张 左 上 宽”，没有就写空字符串`);
         for (const [k, x] of [['歌', v.song], ['影视', f]]) {
-          const m = /^[\\w-]{11}\\/(?:hq)?[0-3] (\\d+) (\\d+) (\\d+)$/.exec(x.pic || '');
-          if (x.pic !== '' && (!m || +m[1] + +m[3] > 100 || +m[3] < 20)) out.push(`${no} ${k}的 pic 要写成“编号/第几张 左 上 宽”，没有就写空字符串`);
           if (!/^(?:[\\w-]{11}@\\d+)?$/.test(x.clip === undefined ? '缺' : x.clip)) out.push(`${no} ${k}的 clip 要写成“编号@秒”，没有就写空字符串`); }
         if (zh.length && zh.length !== f.quote.split(' / ').length) out.push(no + ' 原话和译文的字幕条数对不上'); });
       const t = VERSES.map(v => v.title); if (new Set(t).size !== t.length) out.push('有重复的标题');
+      const given = TALKS.flatMap(x => x.days.split(' '));
+      TALKS.forEach(x => { if (!['days', 'who', 'at', 'lang', 'quote'].every(k => str(x[k])) || !/^https:/.test(x.url)) out.push('演讲缺字段：' + x.who);
+        if (x.lang !== 'zh' && !str(x.zh)) out.push('演讲缺译文：' + x.who); });
+      if (given.some(d => !t.includes(d)) || new Set(given).size !== given.length) out.push('演讲的 days 写错了标题，或者一天配了两段');
       if (STAGES.length !== 6 || STAGES.some(s => s.battles.length !== 5)) out.push('路线要六段，每段五仗');
       const team = STAGES.flatMap(s => s.cheer.map(x => x.split(' ').map(n => t.indexOf(n)))), far = (a, b) => { const k = Math.abs(a - b); return Math.min(k, t.length - k) > 6; };
       if (team.length !== 30 || team.flat().includes(-1)) out.push('cheer 要给每一仗配上，写的标题要在 VERSES 里有');
       team.forEach((a, i) => { if (a.some(x => team[(i + 1) % team.length].includes(x))) out.push(`第 ${i + 1} 仗和下一仗配了同一份，换仗会看不出变化`);
         if (t.some((_, d) => !a.some(x => far(x, d)))) out.push(`第 ${i + 1} 仗配的几份挨得太近，有的日子挑不出离得远的`); });
-      return [VERSES.length, out, t.join(''), VERSES.flatMap(v => v.lines).join('') + STAGES.map(s => s.name).join(''), VERSES.map(v => v.old.line + v.old.by).join('')]; }""")
+      return [VERSES.length, out, t.join(''), VERSES.flatMap(v => v.lines).join('') + STAGES.map(s => s.name).join(''), VERSES.map(v => v.old.line + v.old.by).join(''), ['zh', 'en', 'ja'].map(l => VERSES.filter(v => v.song.lang === l).map(v => v.song.words.replaceAll(' / ', '')).join(''))]; }""")
     check(f"内容 {r[0]} 份，字段齐全，画面和字幕写对了", not r[1], r[1])
-    lost = await page.evaluate("""() => { const ids = BGM.map(b => b.id || b.file), out = BGM.filter(b => !(Number.isInteger(b.id) || b.file) || !b.name || !b.by || !(b.vol > 0 && b.vol <= 1) || (b.pic && !/^[\\w=-]+\\/\\d+$/.test(b.pic))).map(b => b.name);
+    lost = await page.evaluate("""() => { const ids = BGM.map(b => b.id || b.file), out = BGM.filter(b => !(Number.isInteger(b.id) || b.file) || !b.name || !b.by || !(b.vol > 0 && b.vol <= 1)).map(b => b.name);
       return [ids.length, new Set(ids).size, out]; }""")
     check(f"歌单 {lost[0]} 首，编号、名字、音量都写了，没有重复的", lost[0] > 0 and lost[0] == lost[1] and not lost[2], lost)
     try:
         from fontTools.ttLib import TTFont
-        lack = lambda f, text: "".join(sorted({c for c in text if ord(c) > 0x7F} - {chr(c) for c in TTFont(ROOT / "fonts" / f).getBestCmap()}))
-        no = lack("title.woff2", r[2]) + lack("chant.woff2", r[3])
-        check("题目和四句词的字，毛笔字体里都有", not no, f"缺 {no}，重新跑 tools/subset_font.py")
+        lack = lambda f, text: "".join(sorted(set(text) - {" "} - {chr(c) for c in TTFont(ROOT / "fonts" / f).getBestCmap()}))
+        no = lack("title.woff2", r[2]) + lack("chant.woff2", r[3] + r[5][0]) + lack("latin.woff2", r[5][1]) + lack("kana.woff2", r[5][2])
+        check("题目、四句词和歌词的字，毛笔字体里都有", not no, f"缺 {no}，重新跑 tools/subset_font.py")
         print(f"提示  古诗文里会用系统楷体补的字：{lack('chant.woff2', r[4]) or '无'}")
     except ImportError:
         print("提示  没装 fonttools，没有检查毛笔字体缺不缺字")
@@ -141,11 +145,15 @@ async def layout(browser, n, w, h):
         document.querySelectorAll('.shot').forEach(e => [...e.children].forEach(t => { if (!within(ink(t), box(e))) out.push('字幕出框：' + t.textContent); }));
         const disc = box($('disc')), r = disc.width / 2, far = b => Math.hypot(Math.max(b.left - disc.left - r, 0, disc.left + r - b.right), Math.max(b.top - disc.top - r, 0, disc.top + r - b.bottom)) - r;
         document.querySelectorAll('#lines p > span').forEach(e => { const b = ink(e), pad = (b.height - parseFloat(getComputedStyle(e).fontSize)) / 2; if (far({ left: b.left, right: b.right, top: b.top + pad, bottom: b.bottom - pad }) < 0) out.push('唱片碰到词：' + e.textContent); });
+        document.querySelectorAll('#words p').forEach(p => { const b = ink(p); if (b.right > innerWidth - 8 || b.left < 8 || box(p).height > parseFloat(getComputedStyle(p).fontSize) * 1.6) out.push('歌词出边或折行：' + p.textContent); });
+        document.querySelectorAll('#talk p').forEach(p => { if (ink(p).right > innerWidth - 8 || box(p).height > parseFloat(getComputedStyle(p).lineHeight) * 2.2) out.push('演讲出边或折成三行：' + p.textContent); });
+        const parts = [el('.voices h2'), el('#words'), el('.song figcaption'), el('#shots'), el('.film figcaption'), el('#talk'), el('.talk figcaption'), el('.scroll'), el('.battle')].map(e => [e.id || e.className || e.tagName, box(e)]);
+        parts.forEach(([a, x], i) => parts.slice(i + 1).forEach(([b, y]) => { if (Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1) out.push(`叠在一起：${a} 和 ${b}`); }));
         if (box(el('.scroll')).right > innerWidth || box(el('.scroll')).left < 0 || !within(ink($('oldBy')), box(el('.scroll'))) || !within(ink($('oldLine')), box(el('.scroll')))) out.push('古诗文或落款出框');
         if ([...$('oldLine').children].some(s => box(s).width > parseFloat(getComputedStyle(s).lineHeight) * 1.5)) out.push('古诗文折列');
         if (out.length) all.push([d, $('title').textContent, ...out]); }
       return [days.length, all]; }""")
-    check(f"{w}×{h}，{n} 份都不撑破、不折行、字不出圈，唱片不挡鼓也不挡词", days == n and not out, (days, out)); await page.context.close()
+    check(f"{w}×{h}，{n} 份都不撑破、不折行、字不出圈，几样东西不叠在一起，唱片不挡鼓也不挡词", days == n and not out, (days, out)); await page.context.close()
 
 
 async def history(browser):
@@ -210,8 +218,8 @@ async def month(browser, w, h):
 
 async def battles(browser):
     page = await new_page(browser); await page.goto(URL); studs = page.locator(".stud.on"); text = page.inner_text; shown = lambda s: page.locator(s).is_visible()
-    # 来助阵的电影、歌、古诗文出自哪一份；三样对不上同一份，就是空
-    who = lambda: page.evaluate("(VERSES.find(v => $('filmName').textContent.endsWith(`《${v.film.name}》`) && $('songName').textContent === v.song.name && $('oldBy').textContent === v.old.by) || {}).title"); a = await who()
+    # 来助阵的电影、歌、演讲、古诗文出自哪一份；几样对不上同一份，就是空
+    who = lambda: page.evaluate("(VERSES.find(v => $('filmName').textContent.endsWith(`《${v.film.name}》`) && $('songName').textContent === `${v.song.by}《${v.song.name}》` && [...$('words').children].map(e => e.textContent).join(' / ') === v.song.words && $('talkWho').textContent === TALKS.find(t => t.days.split(' ').includes(v.title)).who && $('oldBy').textContent === v.old.by) || {}).title"); a = await who()
     await page.click("text=从这一段打起 >> nth=0"); check("换到第二段，来助阵的跟着换", (await page.inner_text("#stageName")).startswith("第二段") and (a, await who()) == ("顶风", "长记性"), (a, await who()))
     await page.click("#win"); await page.fill("#result", "<b>问了</b> 1 个人"); await page.press("#result", "Enter"); await page.reload()
     check("赢一仗，刷新后还在，尖括号当文字显示", await studs.count() == 1 and "<b>问了</b> 1 个人" in await page.evaluate("document.querySelector('#log li').textContent"))
@@ -253,9 +261,18 @@ async def play(browser):
     check("放完能收住，鼓面换回题目", await page.evaluate("document.body.className === '' && $('title').textContent === VERSES[0].title")); await page.context.close()
 
 
+async def sing(browser):
+    # 歌词翻到了才一行行亮起来；系统设了“减少动态效果”，一直是亮的
+    lit = "getComputedStyle(document.querySelector('#words p:last-child span')).backgroundPositionX"; page = await new_page(browser); await page.goto(URL + "?d=2026-12-22"); await page.wait_for_timeout(300)
+    a = await page.evaluate("$('words').className"), await page.evaluate(lit); await page.evaluate("$('words').scrollIntoView({ block: 'center' })"); await page.wait_for_function("$('words').classList.contains('sing')"); await page.wait_for_timeout(500); b = await page.evaluate(lit)
+    if SHOTS: await page.wait_for_timeout(600); await page.screenshot(path=SHOTS / "phone-sing.png")
+    await page.wait_for_function(lit + " === '0%'"); check("歌词翻到了才从左往右一行行亮，最后全亮", a == ("wait", "100%") and b == "100%", (a, b)); await page.context.close()
+    page = await new_page(browser, reduced_motion="reduce"); await page.goto(URL); check("减少动态效果时，歌词直接是亮的", await page.evaluate("$('words').className === '' && getComputedStyle(document.querySelector('#words span')).color === 'rgb(251, 235, 203)'")); await page.context.close()
+
+
 async def stills(browser):
     # 台词拼图：第一条是整幅剧照，后面几条只露画面底下；取不到图，字照样在
-    page = await new_page(browser); ask = page.evaluate; await page.goto(URL + "?d=2026-12-21"); await page.wait_for_function("$('shots').classList.contains('seen') && $('cover').classList.contains('seen')")
+    page = await new_page(browser); ask = page.evaluate; await page.goto(URL + "?d=2026-12-21"); await page.wait_for_function("$('shots').classList.contains('seen')")
     r = await ask("""(f => ({ says: [...document.querySelectorAll('.say')].map(e => e.textContent).join(' ') === f.quote.replaceAll(' / ', ' '), n: document.querySelectorAll('.shot').length === f.quote.split(' / ').length,
       tall: [...document.querySelectorAll('.shot')].map(e => +(box(e).width / box(e).height).toFixed(2)), pic: getComputedStyle($('shots')).getPropertyValue('--pic'), lang: document.querySelector('.say').lang }))(VERSES[0].film)""")
     check("台词一条一条叠在剧照上，第一条是整幅画面", r["says"] and r["n"] and r["tall"][0] == 1.78 and all(x > 4 for x in r["tall"][1:]) and "/vi/sx-1Bmx427U/maxres1.jpg" in r["pic"] and r["lang"] == "en", r)
@@ -266,8 +283,8 @@ async def stills(browser):
     for i, (want, have) in enumerate(zip(links, got)):
         if want[0] not in have[0] or want[1] not in have[1] or (have[2] == "去看这一段") != want[0].startswith("watch"): no.append((i, want, have))
     check("每一天的两个链接都对得上，没有官方片段的给搜索", len(got) == len(links) and not no, no[:3]); await page.context.close()
-    page = await new_page(browser); page.context.dead = {"still"}; await page.goto(URL + "?d=2026-12-21"); await page.wait_for_function("$('shots').classList.contains('bare') && $('cover').classList.contains('bare')")
-    r = await page.evaluate("[...document.querySelectorAll('.shot')].every(e => ink(e).height > 20 && ink(e.lastChild).bottom <= box(e).bottom) && getComputedStyle($('cover')).visibility === 'hidden'"); check("剧照取不到，台词照样看得清", r); await page.context.close()
+    page = await new_page(browser); page.context.dead = {"still"}; await page.goto(URL + "?d=2026-12-21"); await page.wait_for_function("$('shots').classList.contains('bare')")
+    r = await page.evaluate("[...document.querySelectorAll('.shot')].every(e => ink(e).height > 20 && ink(e.lastChild).bottom <= box(e).bottom)"); check("剧照取不到，台词照样看得清", r); await page.context.close()
 
 
 # 鼓点缩到 0.6 秒，省时间；bgm 是页面里那个看不见的音乐播放器。now 依次是：音乐在响、鼓在响、唱片在转、歌名抽出来了
@@ -283,8 +300,8 @@ async def disc(browser):
     page = await new_page(browser); text = page.inner_text; wait = page.wait_for_timeout; ask = page.evaluate; tap = page.click; until = page.wait_for_function; ctx = page.context; LOW = "#own >> xpath=preceding-sibling::button"
     await page.add_init_script(QUICK); await page.goto(f"{URL}?d=2026-12-22"); await wait(300); a = await ask("now()"), await ask("[bgm.currentTime, getComputedStyle($('disc'), '::after').display, $('nowName').textContent]")
     check("浏览器不让自己响，就安静等着，唱片露出播放键，当天的歌排在最前", a == ("0000", [0, "block", "你，冠军"]), a)
-    await tap("h1"); await until(HEARD); a = await ask("now()"), await ask("tune()"), await ask("$('disc').getAnimations({ subtree: true }).map(a => a.animationName).join()"), await ask("!$('label').hidden && $('label').src.includes('109951163416439716.jpg')"), await text("#tune")
-    check("随便点一下就响，唱片带着封面转起来，歌名抽出来", a[:4] == ("1011", "548706798你，冠军", "spin", True) and a[4].startswith("正在放：你，冠军，吕大叶"), a)
+    await tap("h1"); await until(HEARD); a = await ask("now()"), await ask("tune()"), await ask("$('disc').getAnimations({ subtree: true }).map(a => a.animationName).join()"), await ask("!document.querySelector('#player img, .song img')"), await text("#tune")
+    check("随便点一下就响，唱片转起来，不放歌手的图，歌名抽出来", a[:4] == ("1011", "548706798你，冠军", "spin", True) and a[4].startswith("正在放：你，冠军，吕大叶"), a)
     if SHOTS: await wait(300); await page.screenshot(path=SHOTS / "phone-disc.png")
     await wait(1100); a = await ask("bgm.volume"); await wait(4300); check("声音慢慢起来，起到这首歌该有的响度；歌名过几秒收回去", a == .9 and await ask("now()") == "1010", (a, await ask("now()")))
     await tap(LOW); await until(HEARD); a = await ask("[now(), tune()]"); await skip(page); await until(HEARD + " && tune().startsWith('420401441')"); check("换一首，两个地方都能按，歌名跟着换", a == ["1011", "1472803641让子弹飞-敢杀我的马"] and await ask("now()") == "1011", (a, await ask("now()")))
@@ -313,8 +330,8 @@ async def own(browser):
             async with page.expect_file_chooser() as f: await page.click("#own")
             await (await f.value).set_files(paths); await wait(200)
         await pick(甲=wav(3), 坏的=b"not audio", 乙=wav(3)); a = await ask("[bgm.src.startsWith('blob:'), now(), $('nowName').textContent]"), await text("#tune"); await skip(page); await page.wait_for_function(HEARD + " && $('nowName').textContent === '乙'")
-        await page.reload(); await wait(200); await page.click("h1"); await page.wait_for_function(HEARD); b = await text("#tune"), await ask("$('label').hidden")
-        check("换成自己的几首：选了就放，坏的跳过，刷新还在", a[0] == [True, "1011", "甲"] and a[1] == b[0] == "背景音乐用的是你自己的 3 首，正在放：甲。" and b[1], (a, b))
+        await page.reload(); await wait(200); await page.click("h1"); await page.wait_for_function(HEARD); b = await text("#tune")
+        check("换成自己的几首：选了就放，坏的跳过，刷新还在", a[0] == [True, "1011", "甲"] and a[1] == b == "背景音乐用的是你自己的 3 首，正在放：甲。", (a, b))
         await page.click("#own"); await page.wait_for_function(HEARD); await page.reload(); await wait(200); check("换回原来的歌单，刷新还是原来的", "你自己的" not in await text("#tune") and await text("#own") == "换成我自己的", await text("#tune"))
         await pick(坏的=b"not audio"); await page.wait_for_function("$('tune').textContent.includes('MP3')"); check("自己的文件放不了，会说怎么办", await ask("now()") == "0000", await text("#tune"))
     await page.context.close()
@@ -339,7 +356,7 @@ async def main():
     async with async_playwright() as pw:
         browser = await pw.chromium.launch()
         n = await content(browser)
-        jobs = [play, disc, own, stills, history, battles, sound, calm, shots, *(functools.partial(layout, n=n, w=w, h=h) for w, h in ((320, 640), (375, 553), (390, 664), (1000, 800), (1360, 860))),
+        jobs = [play, disc, own, sing, stills, history, battles, sound, calm, shots, *(functools.partial(layout, n=n, w=w, h=h) for w, h in ((320, 640), (375, 553), (390, 664), (1000, 800), (1360, 860))),
                 *(functools.partial(month, w=w, h=h) for w, h in ((320, 640), (390, 844), (1000, 800), (1360, 860)))]
         async def run(j):                                                 # 一项半路出错，别的照样跑完
             name = getattr(j, "func", j).__name__

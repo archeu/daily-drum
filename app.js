@@ -52,7 +52,7 @@
   // ---- 鼓 ----
   const NS = "http://www.w3.org/2000/svg";
   const el = (n, a, kids) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); (kids || []).forEach(k => e.append(k)); return e; };
-  const studs = [], ring = el("circle", { cx: 200, cy: 200, r: 60, class: "ripple" });
+  const studs = [], ring = el("circle", { cx: 200, cy: 200, r: 60, class: "ripple" }), wave = el("circle", { cx: 200, cy: 200, r: 196, class: "wave" });
   const top = el("g", { id: "drumTop" }, [
     el("circle", { cx: 200, cy: 200, r: 198, class: "rim" }), el("circle", { cx: 200, cy: 200, r: 161, class: "lip" }), el("circle", { cx: 200, cy: 200, r: 158, class: "skin" }),
     el("circle", { cx: 200, cy: 200, r: 146, class: "ring" }), el("circle", { cx: 200, cy: 200, r: 141, class: "ring" }), ring]);
@@ -63,7 +63,7 @@
   }
   $("drumSvg").append(
     el("defs", {}, [el("radialGradient", { id: "skin" }, [el("stop", { offset: "0", "stop-color": "#F4DFB3" }), el("stop", { offset: ".72", "stop-color": "#EFD5A2" }), el("stop", { offset: "1", "stop-color": "#DDB878" })])]),
-    el("path", { d: "M2 200a198 198 0 0 1 396 0v24a198 198 0 0 1-396 0z", class: "barrel" }), top);
+    wave, el("path", { d: "M2 200a198 198 0 0 1 396 0v24a198 198 0 0 1-396 0z", class: "barrel" }), top);
   function drawStuds() {
     const n = state.log.length, lit = n && n % TOTAL === 0 ? TOTAL : n % TOTAL;
     studs.forEach((s, i) => s.classList.toggle("on", i < lit));
@@ -109,19 +109,34 @@
   }
   const watch = clip => { const [id, t] = clip.split("@"); return `https://www.youtube.com/watch?v=${id}${+t ? `&t=${t}s` : ""}`; };
   const search = q => "https://www.youtube.com/results?search_query=" + encodeURIComponent(q);
+  const tongue = l => l === "zh" ? "zh-CN" : l;
+  // 歌词露出来了才开始亮
+  const ears = window.IntersectionObserver && !calm.matches ? new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { ears.disconnect(); $("words").classList.add("sing"); } }, { threshold: .35 }) : null;
+  function listen() { $("words").classList.remove("sing"); if (ears) { ears.disconnect(); $("words").classList.add("wait"); ears.observe($("words")); } }
   function renderCheer() {
-    const d = viewDay(), { song, film, old } = cheerOf(d);
+    const d = viewDay(), { title, song, film, old } = cheerOf(d);
     $("cheerName").textContent = view ? "这一天来助阵的" : "今天来助阵的";
     // 台词一句一条，叠成一张拼图。字号按最长的一条算，尽量一条一行
     const wide = film.lang === "en" || film.lang === "hi" ? .53 : 1, tidy = t => wide === 1 ? bare(t) : t, say = film.quote.split(" / ").map(tidy), zh = film.zh ? film.zh.split(" / ") : [];
     $("shots").style.setProperty("--n", Math.max(...say.map(t => t.length)) * wide); $("shots").style.setProperty("--most", say.length > 1 ? "1.625rem" : "2.125rem");
-    $("shots").replaceChildren(...say.map((t, i) => { const p = make("p", "shot"), a = make("span", "say", t); a.lang = film.lang === "zh" ? "zh-CN" : film.lang; p.append(a); if (zh[i]) p.append(make("span", "zh", bare(zh[i]))); return p; }));
+    $("shots").replaceChildren(...say.map((t, i) => { const p = make("p", "shot"), a = make("span", "say", t); a.lang = tongue(film.lang); p.append(a); if (zh[i]) p.append(make("span", "zh", bare(zh[i]))); return p; }));
     paint($("shots"), film.pic, 9 / 16);
     $("filmName").textContent = `${film.who ? film.who + "，" : ""}《${film.name}》`; $("filmScene").textContent = film.scene;
     $("filmLink").textContent = film.clip ? "去看这一段" : "去找这一段"; $("filmLink").href = film.clip ? watch(film.clip) : search(film.find);
-    $("songName").textContent = song.name; $("songName").lang = /[\u3040-\u30ff]/.test(song.name) ? "ja" : /[\u4e00-\u9fff]/.test(song.name) ? "zh-CN" : "en";
-    $("songBy").textContent = song.by; $("songWhy").textContent = song.why; $("songLink").href = song.clip ? watch(song.clip) : search(`${song.name} ${song.by}`);
-    paint($("cover"), song.pic, 1);
+    // 歌词一行一行写大，翻到这儿时从左往右一行行亮起来，像正在唱
+    const sung = song.words.split(" / "), latin = song.lang === "en";
+    $("words").lang = tongue(song.lang); $("words").style.setProperty("--n", Math.max(...sung.map((t, i) => t.length * (latin ? .47 : 1) + i * .5 + .16)));
+    $("words").replaceChildren(...sung.map((t, i) => { const p = make("p"), s = make("span", "", t); p.style.setProperty("--i", i); p.append(s); return p; }));
+    $("songZh").textContent = (song.zh || "").split(" / ").join("，"); $("songZh").hidden = !song.zh;
+    const name = make("span", "", song.name); name.lang = /[\u3040-\u30ff]/.test(song.name) ? "ja" : /[\u4e00-\u9fff]/.test(song.name) ? "zh-CN" : "en"; $("songName").replaceChildren(song.by + "《", name, "》"); $("songLink").href = song.clip ? watch(song.clip) : search(`${song.name} ${song.by}`);
+    // 演讲一句比一句大，像声音越抬越高。--f 是这一句占最大字号的几成，--fit 是最大字号最多能到多宽
+    const talk = TALKS.find(t => t.days.split(" ").includes(title)) || TALKS[VERSES.findIndex(v => v.title === title) % TALKS.length], said = talk.quote.split(" / "), w = talk.lang === "en" ? .54 : 1;
+    const f = said.map((_, i) => said.length < 2 ? 1 : .58 + .42 * i / (said.length - 1));
+    $("talk").lang = tongue(talk.lang); $("talk").style.setProperty("--fit", Math.min(...said.map((t, i) => 1 / (f[i] * t.length * w))));
+    $("talk").replaceChildren(...said.map((t, i) => { const p = make("p", "", t); p.style.setProperty("--f", f[i]); return p; }));
+    $("talkZh").textContent = talk.zh.split(" / ").join(""); $("talkZh").hidden = !talk.zh;
+    $("talkWho").textContent = talk.who; $("talkAt").textContent = talk.at; $("talkLink").href = talk.url;
+    listen();
     disc.from(dayNo(d));
     const poem = phrases(old.line); $("oldLine").style.setProperty("--cols", poem.length);
     $("oldLine").replaceChildren(...poem.map(x => make("span", "", x))); $("oldBy").textContent = old.by;
@@ -218,6 +233,7 @@
     if (calm.matches) return;
     const dip = 9 * Math.min(1.2, v), quick = { duration: 190, easing: "ease-out" };
     [$("drumTop"), $("head")].forEach((e, i) => e.animate([{ transform: "translateY(0)" }, { transform: `translateY(${i ? dip * .25 : dip}${i ? "%" : "px"})`, offset: .22 }, { transform: "translateY(0)" }], quick));
+    wave.animate([{ r: "196px", strokeWidth: "16px", opacity: .9 * Math.min(1, v) }, { r: `${238 + 44 * Math.min(1.2, v)}px`, strokeWidth: "3px", opacity: 0 }], { duration: 460, easing: "ease-out" });      // 声浪从鼓边荡出去
     ring.animate([{ r: "40px", opacity: .5 * v }, { r: "156px", opacity: 0 }], { duration: 420, easing: "ease-out" });
     if (run) sticks[hand ^= 1].animate([{ transform: "translateY(26px)" }, { transform: "translateY(0)", offset: .3 }, { transform: "translateY(26px)" }], { duration: 200, easing: "ease-out" });
   }

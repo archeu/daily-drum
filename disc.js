@@ -5,7 +5,7 @@ window.Disc = function (drum) {
   const $ = id => document.getElementById(id), CHOICE = "daily-drum.music";        // CHOICE：上回是放着走的，还是停掉的
   const choice = v => { try { if (v) localStorage.setItem(CHOICE, v); return localStorage.getItem(CHOICE); } catch (_) { return null; } };
   // 歌单里写了 id 的，从网易云放；写了 file 的，放那个地址
-  const link = t => t.file || `https://music.163.com/song/media/outer/url?id=${t.id}.mp3`, page = t => t.url || (t.id ? `https://music.163.com/song?id=${t.id}` : ""), art = t => t.pic ? `https://p1.music.126.net/${t.pic}.jpg?param=130y130` : "";
+  const link = t => t.file || `https://music.163.com/song/media/outer/url?id=${t.id}.mp3`, page = t => t.url || (t.id ? `https://music.163.com/song?id=${t.id}` : "");
   const a = new Audio();
   let list = BGM, at = 0, want = choice() !== "off", playing = false, fresh = true, misses = 0, trouble = "", url = "", swell = 0, fold = 0;
   const mine = () => list !== BGM, now = () => list[at];
@@ -23,7 +23,7 @@ window.Disc = function (drum) {
     at = (i % list.length + list.length) % list.length; fresh = true;
     const t = now(); if (url) URL.revokeObjectURL(url);
     url = t.blob ? URL.createObjectURL(t.blob) : ""; a.src = url || link(t);
-    if ("mediaSession" in navigator && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: t.name, artist: t.by || "", album: "每日一鼓", artwork: [art(t) ? { src: art(t), sizes: "130x130" } : { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" }] });
+    if ("mediaSession" in navigator && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: t.name, artist: t.by || "", album: "每日一鼓", artwork: [{ src: "icons/icon-512.png", sizes: "512x512", type: "image/png" }] });
   }
   function roll() {
     if (!a.src) load(at);
@@ -40,15 +40,13 @@ window.Disc = function (drum) {
   function show() { $("player").classList.add("open"); clearTimeout(fold); fold = setTimeout(hide, 5000); }
   function hide() { clearTimeout(fold); $("player").classList.remove("open"); }
   function draw() {
-    const t = now(), d = $("disc"), name = t.name + (t.by ? `，${t.by}` : ""), i = $("label");
+    const t = now(), d = $("disc"), name = t.name + (t.by ? `，${t.by}` : "");
     d.classList.toggle("on", playing); d.setAttribute("aria-label", playing ? `背景音乐，正在放 ${name}，点一下停` : "放背景音乐");
-    if (i.dataset.pic !== art(t)) { i.dataset.pic = art(t); i.hidden = true; if (art(t)) i.src = art(t); }
     $("nowName").textContent = t.name; $("nowBy").textContent = t.by || "你自己的文件";
     const a = document.createElement("a"); a.textContent = t.name; a.target = "_blank"; a.rel = "noopener"; if (page(t)) a.href = page(t);
     $("tune").replaceChildren(...(trouble ? [trouble] : [mine() ? `背景音乐用的是你自己的 ${list.length} 首，` : "", playing ? "正在放：" : "背景音乐：", page(t) ? a : t.name, t.by ? `，${t.by}。` : "。"]));
     $("own").textContent = mine() ? "换回原来的歌单" : "换成我自己的";
   }
-  $("label").addEventListener("load", e => { e.target.hidden = !e.target.dataset.pic; });      // 封面取到了才盖上去，没取到就还是那个“鼓”字
   a.addEventListener("play", () => { playing = true; draw(); });
   a.addEventListener("playing", () => { if (fresh) show(); fresh = false; });
   a.addEventListener("timeupdate", () => { if (a.currentTime > 1) misses = 0; });       // 真放出声了才算数

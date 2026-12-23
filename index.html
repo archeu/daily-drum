@@ -40,6 +40,41 @@
     <div class="lines" id="lines"></div>
   </section>
 
+  <section class="voices" aria-labelledby="cheerName">
+    <div class="wrap">
+      <h2 id="cheerName">今天来助阵的</h2>
+      <figure class="song">
+        <blockquote id="words"></blockquote>
+        <figcaption>
+          <p class="mean" id="songZh"></p>
+          <p class="big" id="songName"></p>
+          <a id="songLink" target="_blank" rel="noopener">去听这首歌</a>
+        </figcaption>
+      </figure>
+      <figure class="film">
+        <blockquote class="shots" id="shots"></blockquote>
+        <figcaption>
+          <p class="big" id="filmName"></p>
+          <p id="filmScene"></p>
+          <a id="filmLink" target="_blank" rel="noopener"></a>
+        </figcaption>
+      </figure>
+      <figure class="talk">
+        <blockquote id="talk"></blockquote>
+        <figcaption>
+          <p class="mean" id="talkZh"></p>
+          <p class="big" id="talkWho"></p>
+          <p id="talkAt"></p>
+          <a id="talkLink" target="_blank" rel="noopener">看全文</a>
+        </figcaption>
+      </figure>
+      <figure class="scroll">
+        <blockquote id="oldLine"></blockquote>
+        <figcaption id="oldBy"></figcaption>
+      </figure>
+    </div>
+  </section>
+
   <section class="battle" aria-labelledby="nowLabel">
     <div class="wrap">
       <h2 id="nowLabel">今天这一仗</h2>
@@ -60,35 +95,6 @@
         <p id="why"></p>
         <p>打到这里算过关：<span id="pass"></span></p>
       </div>
-    </div>
-  </section>
-
-  <section class="cheer" aria-labelledby="cheerName">
-    <div class="wrap">
-      <h2 id="cheerName">今天来助阵的</h2>
-      <figure class="film">
-        <blockquote class="shots" id="shots"></blockquote>
-        <figcaption>
-          <p class="big" id="filmName"></p>
-          <p id="filmScene"></p>
-          <a id="filmLink" target="_blank" rel="noopener"></a>
-        </figcaption>
-      </figure>
-      <div class="song">
-        <div class="sleeve" aria-hidden="true"><svg class="record" viewBox="0 0 200 200"><circle cx="100" cy="100" r="99" fill="#1C100D"/><g fill="none" stroke="#4A3630"><circle cx="100" cy="100" r="90"/><circle cx="100" cy="100" r="80"/><circle cx="100" cy="100" r="70"/><circle cx="100" cy="100" r="60"/><circle cx="100" cy="100" r="50"/></g></svg><i class="cover" id="cover"></i></div>
-        <div>
-          <p class="big" id="songName"></p>
-          <p id="songBy"></p>
-        </div>
-        <div>
-          <p id="songWhy"></p>
-          <a id="songLink" target="_blank" rel="noopener">去听这首歌</a>
-        </div>
-      </div>
-      <figure class="scroll">
-        <blockquote id="oldLine"></blockquote>
-        <figcaption id="oldBy"></figcaption>
-      </figure>
     </div>
   </section>
 
@@ -113,7 +119,7 @@
 </main>
 <div class="player" id="player">
   <div class="now"><p><b id="nowName"></b><span id="nowBy"></span></p><button class="next" type="button">换一首</button></div>
-  <button class="disc" id="disc" type="button"><span><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="#1C100D"/><g fill="none" stroke="#5A443C"><circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="41"/><circle cx="50" cy="50" r="36"/></g><circle cx="50" cy="50" r="31" fill="#EFD5A2"/><text x="50" y="63" text-anchor="middle">鼓</text></svg><img id="label" alt="" hidden></span></button>
+  <button class="disc" id="disc" type="button"><span><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="#1C100D"/><g fill="none" stroke="#5A443C"><circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="41"/><circle cx="50" cy="50" r="36"/></g><circle cx="50" cy="50" r="31" fill="#EFD5A2"/><text x="50" y="63" text-anchor="middle">鼓</text></svg></span></button>
 </div>
 <input type="file" id="file" accept="audio/*,video/*" multiple hidden>
 <script src="data.js"></script>
