@@ -44,7 +44,7 @@ window.Disc = function (drum) {
     d.classList.toggle("on", playing); d.setAttribute("aria-label", playing ? `背景音乐，正在放 ${name}，点一下停` : "放背景音乐");
     $("nowName").textContent = t.name; $("nowBy").textContent = t.by || "你自己的文件";
     const a = document.createElement("a"); a.textContent = t.name; a.target = "_blank"; a.rel = "noopener"; if (page(t)) a.href = page(t);
-    $("tune").replaceChildren(...(trouble ? [trouble] : [mine() ? `背景音乐用的是你自己的 ${list.length} 首，` : "", playing ? "正在放：" : "背景音乐：", page(t) ? a : t.name, t.by ? `，${t.by}。` : "。"]));
+    $("tune").replaceChildren(...(trouble ? [trouble] : [mine() ? `背景音乐用的是你自己的 ${list.length} 首，存在这个浏览器里，不上传。` : "", playing ? "正在放：" : "背景音乐：", page(t) ? a : t.name, t.by ? `，${t.by}。` : "。"]));
     $("own").textContent = mine() ? "换回原来的歌单" : "换成我自己的";
   }
   a.addEventListener("play", () => { playing = true; draw(); });
