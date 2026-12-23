@@ -298,8 +298,9 @@ async def skip(page): await page.hover("#disc"); await page.click("#player .next
 
 async def disc(browser):
     page = await new_page(browser); text = page.inner_text; wait = page.wait_for_timeout; ask = page.evaluate; tap = page.click; until = page.wait_for_function; ctx = page.context; LOW = "#own >> xpath=preceding-sibling::button"
-    await page.add_init_script(QUICK); await page.goto(f"{URL}?d=2026-12-22"); await wait(300); a = await ask("now()"), await ask("[bgm.currentTime, getComputedStyle($('disc'), '::after').display, $('nowName').textContent]")
-    check("浏览器不让自己响，就安静等着，唱片露出播放键，当天的歌排在最前", a == ("0000", [0, "block", "你，冠军"]), a)
+    await page.add_init_script(QUICK); await page.goto(f"{URL}?d=2026-12-22"); await wait(300); a = await ask("now()"), await ask("[bgm.currentTime, getComputedStyle($('disc'), '::after').display, $('nowName').textContent, $('nowBy').textContent]")
+    if SHOTS: await wait(500); await page.screenshot(path=SHOTS / "phone-ask.png")
+    check("浏览器不让自己响，就写明点一下页面，唱片露出播放键，当天的歌排在最前", a == ("0001", [0, "block", "点一下页面，音乐就响", "你，冠军"]), a)
     await tap("h1"); await until(HEARD); B = await ask("BGM.map(b => [String(b.id), b.id + b.name])"); a = await ask("now()"), await ask("tune()"), await ask("$('disc').getAnimations({ subtree: true }).map(a => a.animationName).join()"), await ask("!document.querySelector('#player img, .song img')"), await text("#tune")
     check("随便点一下就响，唱片转起来，不放歌手的图，歌名抽出来", a[:4] == ("1011", "548706798你，冠军", "spin", True) and a[4].startswith("正在放：你，冠军，吕大叶"), a)
     if SHOTS: await wait(300); await page.screenshot(path=SHOTS / "phone-disc.png")
@@ -313,12 +314,13 @@ async def disc(browser):
     await wait(60); a = await ask("now()"); await (await pop.value).close(); await ask("document.dispatchEvent(new Event('visibilitychange'))"); await wait(60); check("去看片子、听歌时音乐先停，回来接着放", (a, await ask("now()")) == ("0000", "1010"), (a, await ask("now()")))
     await ask("bgm.dispatchEvent(new Event('ended'))"); await wait(60); a = await ask("tune()"); await ask("bgm.pause()"); await wait(60); check("一首放完接下一首；耳机上按了暂停，唱片跟着停", a == B[4][1] and await ask("now()") == "0000", (a, await ask("now()")))
     ctx.dead = {B[5][0], B[6][0]}; await skip(page); await until(HEARD + " && tune().startsWith('" + B[7][0] + "')"); check("有两首放不了，自己跳到能放的那首", await ask("now()") == "1011", await ask("now()"))
-    await tap("#disc"); await wait(60); a = await ask("now()"), await ask("localStorage.getItem('daily-drum.music')"); await page.reload(); await wait(150); await tap("h1"); await tap("#drum"); await until("$('hint').textContent === '再来一遍'"); await wait(150)
-    check("点唱片就停，会记住：下次打开、敲完鼓，都不再自己响", a == ("0000", "off") and await ask("now()") == "0000", (a, await ask("now()")))
+    await tap("#disc"); await wait(60); a = await ask("now()"), await ask("sessionStorage.getItem('daily-drum.music')"); await page.reload(); await wait(150); await tap("h1"); await tap("#drum"); await until("$('hint').textContent === '再来一遍'"); await wait(150)
+    check("点唱片就停，刷新、敲完鼓都不再自己响", a == ("0000", "off") and await ask("now()") == "0000", (a, await ask("now()")))
     ctx.dead = {"song"}; await tap("#disc"); await until("$('tune').textContent.includes('连不上')"); a = await ask("now()"); ctx.dead = (); await tap("#disc"); await until(HEARD); check("一首都放不了，会说怎么办，不会一直转；通了再点就响", a == "0000" and await ask("now()") == "1011" and "连不上" not in await text("#tune"), a)
     await ctx.close()
     free = await browser.browser_type.launch(args=["--autoplay-policy=no-user-gesture-required"]); page = await new_page(free); await page.add_init_script(QUICK); await page.goto(URL); await page.wait_for_function(HEARD)
-    check("浏览器准许的话，打开页面自己就响", await page.evaluate("now() === '1011' && $('nowName').textContent === BGM[9].name"), await page.evaluate("[now(), tune()]")); await free.close()
+    check("浏览器准许的话，打开页面自己就响", await page.evaluate("now() === '1011' && $('nowName').textContent === BGM[9].name"), await page.evaluate("[now(), tune()]"))
+    await page.click("#disc"); again = await page.context.new_page(); await again.add_init_script(TOOLS); await again.add_init_script(QUICK); await again.goto(URL); await again.wait_for_function(HEARD); check("上回点停了，下回打开照样自己响", await page.evaluate("now()") == "0000" and await again.evaluate("now()") == "1011"); await free.close()
 
 
 async def own(browser):

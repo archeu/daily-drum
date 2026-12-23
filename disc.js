@@ -1,13 +1,14 @@
-// 背景音乐：右下角那张唱片。打开页面自己会响，点一下停，再点接着放；停过就记住，下回不再自己响。
+// 背景音乐：右下角那张唱片。打开页面自己会响，点一下停，再点接着放。停了只管这一次，下回打开照样响。
+// 浏览器不准它自己响的时候，唱片旁边会写“点一下页面，音乐就响”。
 // 鼓响的时候它让开，鼓停了再接上。歌单在 data.js 的 BGM 里；你自己选的文件只存在这台设备的浏览器里，不上传。
 // drum 是鼓那边给的两个动作：on() 鼓正在响没有，stop() 让它停。
 window.Disc = function (drum) {
-  const $ = id => document.getElementById(id), CHOICE = "daily-drum.music";        // CHOICE：上回是放着走的，还是停掉的
-  const choice = v => { try { if (v) localStorage.setItem(CHOICE, v); return localStorage.getItem(CHOICE); } catch (_) { return null; } };
+  const $ = id => document.getElementById(id), CHOICE = "daily-drum.music";        // CHOICE：这个标签页里是放着，还是停掉了；刷新还在，关掉就忘
+  const choice = v => { try { if (v) sessionStorage.setItem(CHOICE, v); return sessionStorage.getItem(CHOICE); } catch (_) { return null; } };
   // 歌单里写了 id 的，从网易云放；写了 file 的，放那个地址
   const link = t => t.file || `https://music.163.com/song/media/outer/url?id=${t.id}.mp3`, page = t => t.url || (t.id ? `https://music.163.com/song?id=${t.id}` : "");
   const a = new Audio();
-  let list = BGM, at = 0, want = choice() !== "off", playing = false, fresh = true, misses = 0, trouble = "", url = "", swell = 0, fold = 0;
+  let list = BGM, at = 0, want = choice() !== "off", playing = false, fresh = true, misses = 0, trouble = "", asking = false, url = "", swell = 0, fold = 0;
   const mine = () => list !== BGM, now = () => list[at];
 
   // ---- 自己的文件：存在 IndexedDB 里 ----
@@ -31,26 +32,27 @@ window.Disc = function (drum) {
     const top = now().vol || 1; let v = document.hidden ? top : 0;
     trouble = ""; clearInterval(swell); a.volume = v;
     swell = setInterval(() => { v = Math.min(top, v + top / 10); a.volume = v; if (v === top) clearInterval(swell); }, 100);
-    a.play().catch(() => {});                                            // 浏览器还没让响、刚要放就被鼓打断：等下一次点。放不了的，下面 error 管
+    // 浏览器不准自己响，就请使用者点一下。刚要放就被鼓打断的不用管，放不了的下面 error 管
+    a.play().catch(e => { if (e.name === "NotAllowedError" && want && !drum.on()) { asking = true; draw(); show(9000); } });
   }
   const rest = () => a.pause();
   function turn(on) { want = on; choice(on ? "on" : "off"); misses = 0; if (on) { fresh = true; if (drum.on()) drum.stop(); roll(); } else rest(); draw(); }
   const skip = () => { load(at + 1); turn(true); show(); };
   // 歌名从唱片底下抽出来，过几秒自己收回去
-  function show() { $("player").classList.add("open"); clearTimeout(fold); fold = setTimeout(hide, 5000); }
+  function show(ms = 5000) { $("player").classList.add("open"); clearTimeout(fold); fold = setTimeout(hide, ms); }
   function hide() { clearTimeout(fold); $("player").classList.remove("open"); }
   function draw() {
     const t = now(), d = $("disc"), name = t.name + (t.by ? `，${t.by}` : "");
     d.classList.toggle("on", playing); d.setAttribute("aria-label", playing ? `背景音乐，正在放 ${name}，点一下停` : "放背景音乐");
-    $("nowName").textContent = t.name; $("nowBy").textContent = t.by || "你自己的文件";
+    $("nowName").textContent = asking ? "点一下页面，音乐就响" : t.name; $("nowBy").textContent = asking ? t.name : t.by || "你自己的文件";
     const a = document.createElement("a"); a.textContent = t.name; a.target = "_blank"; a.rel = "noopener"; if (page(t)) a.href = page(t);
     $("tune").replaceChildren(...(trouble ? [trouble] : [mine() ? `背景音乐用的是你自己的 ${list.length} 首，存在这个浏览器里，不上传。` : "", playing ? "正在放：" : "背景音乐：", page(t) ? a : t.name, t.by ? `，${t.by}。` : "。"]));
     $("own").textContent = mine() ? "换回原来的歌单" : "换成我自己的";
   }
-  a.addEventListener("play", () => { playing = true; draw(); });
+  a.addEventListener("play", () => { playing = true; asking = false; draw(); });
   a.addEventListener("playing", () => { if (fresh) show(); fresh = false; });
   a.addEventListener("timeupdate", () => { if (a.currentTime > 1) misses = 0; });       // 真放出声了才算数
-  a.addEventListener("pause", () => { playing = false; hide(); draw(); });
+  a.addEventListener("pause", () => { playing = false; if (!asking) hide(); draw(); });
   a.addEventListener("ended", () => { load(at + 1); if (want) roll(); draw(); });
   a.addEventListener("error", () => {                                    // 这首放不了就换下一首；转了一圈都不行，才说
     playing = false;
@@ -76,8 +78,8 @@ window.Disc = function (drum) {
 
   // ---- 自己响起来：浏览器多半要等你点一下才准出声。点的是鼓，就等鼓放完；点的是唱片，归唱片管；点别处，就在这时候开始 ----
   // iPhone 上点空白处没有 click，只有 touchend，所以两个都听
-  const wake = e => { if (want && !playing && !drum.on() && !e.target.closest("a, #drum, #player, .tune")) roll(); };
-  document.addEventListener("click", wake); document.addEventListener("touchend", wake, { passive: true });
+  const wake = e => { if (want && !playing && !drum.on() && !e.target.closest("a, #drum, #player button, .tune")) roll(); };
+  document.addEventListener("click", wake); document.addEventListener("keydown", wake); document.addEventListener("touchend", wake, { passive: true });
   // 点“去看这一段”“去听这首歌”，两边会一起响：先停，回来接着放
   let away = false;
   document.addEventListener("click", e => { if (playing && e.target.closest("#filmLink, #songLink")) { away = true; rest(); } });
@@ -89,7 +91,7 @@ window.Disc = function (drum) {
   return {
     from(n) { if (!a.src && !mine()) { at = (n % list.length + list.length) % list.length; draw(); } },      // 每天从不同的一首放起
     // 鼓要响了：先停。趁手指点下来的这一刻先把音乐“点”一下，iPhone 才准它二十秒后自己响
-    drum() { was = playing; clearInterval(swell); if (want && !playing) { if (!a.src) load(at); a.play().catch(() => {}); } rest(); },
+    drum() { was = playing; clearInterval(swell); if (asking) { asking = false; hide(); draw(); } if (want && !playing) { if (!a.src) load(at); a.play().catch(() => {}); } rest(); },
     // 鼓停了：放完一整段的，音乐接上；半路点停的，原来在放才接着放
     after(whole) { if (want && (whole || was)) roll(); }
   };
